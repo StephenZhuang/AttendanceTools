@@ -20,6 +20,7 @@ AttendanceTools 是《三国志·战略版》同盟管理的考勤统计桌面�
 - Electron + React + TypeScript，本地存储用 SQLite
 - 平台：Windows + macOS；单机运行，无账号、无云同步；界面语言中文
 - 组件库、测试框架、打包工具等在项目脚手架初始化时确定并回写本文件；同类依赖禁止引入第二套
+- 已登记选型：组件库 Semi Design（@douyinfe/semi-ui），测试框架 vitest，打包 electron-builder，SQLite 驱动 sql.js（wasm，免原生重编译），CSV 解析 papaparse，GBK 解码用 TextDecoder('gbk')（iconv-lite 仅作测试夹具编码），Excel 生成 exceljs，PNG 导出 html-to-image，脚手架 electron-vite
 
 ## 事实源约定
 
