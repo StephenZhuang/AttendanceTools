@@ -20,6 +20,11 @@ describe('decodeCsv', () => {
     const gbk = new Uint8Array(iconv.encode(text, 'gbk'))
     expect(decodeCsv(gbk)).toBe(text)
   })
+  it('无 BOM 的纯 UTF-8 也能解码', () => {
+    const text = decodeCsv(beforeBuf)
+    const noBom = new Uint8Array(Buffer.from(text, 'utf-8'))
+    expect(decodeCsv(noBom)).toBe(text)
+  })
 })
 
 describe('parseMembers', () => {
@@ -43,6 +48,25 @@ describe('parseMembers', () => {
     const text = decodeCsv(beforeBuf)
     const lines = text.split('\n')
     expect(() => parseMembers([lines[0], lines[1], lines[1]].join('\n'))).toThrow(/重复/)
+  })
+  it('空数值单元格报错', () => {
+    const text = decodeCsv(beforeBuf)
+    const lines = text.split('\n')
+    const cells = lines[1].split(',')
+    cells[8] = ''
+    expect(() => parseMembers([lines[0], cells.join(',')].join('\n'))).toThrow(/数值为空/)
+  })
+  it('列数不符报错', () => {
+    const text = decodeCsv(beforeBuf)
+    const lines = text.split('\n')
+    expect(() => parseMembers([lines[0], lines[1] + ',额外'].join('\n'))).toThrow(/列数不符/)
+  })
+  it('数值非法报错', () => {
+    const text = decodeCsv(beforeBuf)
+    const lines = text.split('\n')
+    const cells = lines[1].split(',')
+    cells[8] = 'abc'
+    expect(() => parseMembers([lines[0], cells.join(',')].join('\n'))).toThrow(/数值非法/)
   })
 })
 
