@@ -2,6 +2,7 @@ import { Button, Empty, Input, Layout, Nav, Select, Space, Tag, Toast } from '@d
 import { useState } from 'react'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
+import MembersPage from './pages/members-page'
 import ResultPage from './pages/result-page'
 import StatsPage from './pages/stats-page'
 import UploadPage from './pages/upload-page'
@@ -74,7 +75,7 @@ export default function App(): JSX.Element {
           <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest}
             onView={id => { setAttendanceId(id); setPage('result') }} />
         )}
-        {page === 'members' && <div>成员页（Task 13）</div>}
+        {page === 'members' && <MembersPage allianceId={state.allianceId} />}
         {page === 'season' && <div>赛季页（Task 14）</div>}
       </Layout.Content>
     </Layout>
