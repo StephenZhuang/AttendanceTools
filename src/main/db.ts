@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   start_time TEXT NOT NULL,
   end_time TEXT NOT NULL,
   ignored TEXT NOT NULL DEFAULT '[]',
+  deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS upload (
@@ -73,6 +74,10 @@ export async function openDb(wasmBinary: Uint8Array, existing?: Uint8Array): Pro
   const SQL = await initSqlJs({ wasmBinary: wasmBinary as unknown as ArrayBuffer })
   const db = existing ? new SQL.Database(existing) : new SQL.Database()
   db.run(SCHEMA)
+  // 既有库迁移：旧版 attendance 无 deleted 列，启动时补齐（软删除标记）
+  const cols = db.exec('PRAGMA table_info(attendance)')
+  const hasDeleted = cols[0]?.values.some(r => r[1] === 'deleted') ?? false
+  if (!hasDeleted) db.run('ALTER TABLE attendance ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0')
   // sql.js 默认关闭外键约束，须每次连接（含加载既有库）后开启
   db.run('PRAGMA foreign_keys = ON')
   return db

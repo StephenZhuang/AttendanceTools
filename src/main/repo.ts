@@ -171,7 +171,7 @@ export class Repo {
   }
 
   listAttendances(seasonId: number): AttendanceMeta[] {
-    return this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE season_id = ? ORDER BY start_time', [seasonId])
+    return this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE season_id = ? AND deleted = 0 ORDER BY start_time', [seasonId])
       .map(r => this.toMeta(r))
   }
 
@@ -212,16 +212,13 @@ export class Repo {
   }
 
   deleteAttendance(seasonId: number, id: number): void {
-    this.batch(() => {
-      this.assertAttendanceInSeason(seasonId, id)
-      this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT id FROM upload WHERE attendance_id = ?)', [id])
-      this.run('DELETE FROM upload WHERE attendance_id = ?', [id])
-      this.run('DELETE FROM attendance WHERE id = ?', [id])
-    })
+    this.assertAttendanceInSeason(seasonId, id)
+    // 软删除：快照与原始 CSV 留档保留，数据跟人走
+    this.run('UPDATE attendance SET deleted = 1 WHERE id = ?', [id])
   }
 
   getLastIgnored(allianceId: number): string[] {
-    const row = this.all('SELECT a.ignored FROM attendance a JOIN season s ON a.season_id = s.id WHERE s.alliance_id = ? ORDER BY a.id DESC LIMIT 1', [allianceId])[0]
+    const row = this.all('SELECT a.ignored FROM attendance a JOIN season s ON a.season_id = s.id WHERE s.alliance_id = ? AND a.deleted = 0 ORDER BY a.id DESC LIMIT 1', [allianceId])[0]
     return row ? (JSON.parse(row.ignored as string) as string[]) : []
   }
 

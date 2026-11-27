@@ -106,16 +106,28 @@ describe('考勤存取与成员建档', () => {
       syntheticUpload('2026-11-28T09:00:00', [makeRow('甲', 200, 'A'), makeRow('丙', 60, 'C')]))
     expect(repo.listMembers(a.id).find(m => m.name === '丙')!.status).toBe('active')
   })
-  it('删除考勤连带快照回滚，成员档案保留', async () => {
-    const repo = await freshRepo()
+  it('删除考勤为软删除：列表与统计排除，快照与原始留档保留，忽略名单回退', async () => {
+    const db = await openDb(wasm)
+    const repo = new Repo(db, () => {})
     const a = repo.createAlliance('A')
     const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
-    const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', [], sampleUpload(0), sampleUpload(1))
-    repo.deleteAttendance(s.id, meta.id)
-    expect(repo.listAttendances(s.id).length).toBe(0)
-    expect(repo.listMembers(a.id).length).toBe(256)
-    const m = repo.listMembers(a.id)[0]
-    expect(repo.getMemberSnapshots(m.id).length).toBe(0)
+    const m1 = repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', ['桃'],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('甲', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('甲', 150, 'A')]))
+    const m2 = repo.createAttendance(s.id, '2026-11-28T08:00:00', '2026-11-28T09:00:00', ['无门阀'],
+      syntheticUpload('2026-11-28T08:00:00', [makeRow('甲', 150, 'A')]),
+      syntheticUpload('2026-11-28T09:00:00', [makeRow('甲', 200, 'A')]))
+    repo.deleteAttendance(s.id, m2.id)
+    expect(repo.listAttendances(s.id).map(x => x.id)).toEqual([m1.id])
+    // 快照与原始 CSV 留档保留，仅打 deleted 标记
+    const member = repo.listMembers(a.id).find(m => m.name === '甲')!
+    expect(repo.getMemberSnapshots(member.id).length).toBe(4)
+    expect(db.exec('SELECT COUNT(*) FROM upload')[0].values[0][0]).toBe(4)
+    expect(db.exec(`SELECT deleted FROM attendance WHERE id = ${m2.id}`)[0].values[0][0]).toBe(1)
+    const stats = repo.getRangeStats(s.id, { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' })
+    expect(stats.attendanceCount).toBe(1)
+    expect(repo.getLastIgnored(a.id)).toEqual(['桃'])
+    expect(repo.listMembers(a.id).length).toBe(1)
   })
   it('忽略名单更新与默认继承（取同盟最近一次考勤）', async () => {
     const repo = await freshRepo()

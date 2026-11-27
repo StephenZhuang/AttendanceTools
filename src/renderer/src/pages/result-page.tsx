@@ -62,7 +62,7 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
       <Typography.Title heading={2}>全盟出勤率 {pct(stats.rate)}（{stats.attended}/{stats.eligible}）</Typography.Title>
       <Space>
         <span>忽略门阀（仅本次）：</span>
-        <CheckboxGroup value={ignored} onChange={v => toggle(v as string[])} options={allFactions} />
+        <CheckboxGroup value={ignored} onChange={v => toggle(v as string[])} options={allFactions} disabled={!isLatest} />
       </Space>
       <Table rowKey="faction" pagination={false} dataSource={stats.factions} columns={[
         { title: '门阀', dataIndex: 'faction' },

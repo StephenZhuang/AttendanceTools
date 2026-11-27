@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { aggregateAttendance } from '../core/stats'
 import type { AttendanceMeta, AttendanceStats, MemberResult, RangeStats } from '../shared/types'
 import { buildAttendanceWorkbook, buildRangeWorkbook } from './export-excel'
 
@@ -34,6 +35,21 @@ describe('buildAttendanceWorkbook', () => {
     expect(rowValues(wb, '门阀统计', 2)).toEqual(['A', 2, 1, '50.0%', 10])
     expect(rowValues(wb, '缺勤名单', 2)).toEqual(['A', '乙'])
     expect(wb.getWorksheet('成员明细')!.rowCount).toBe(results.length + 1)
+  })
+
+  it('成员明细排除被忽略门阀，汇总忽略门阀展示名单', () => {
+    const withIgnored: MemberResult[] = [
+      ...results,
+      { name: '戊', faction: 'X', meritBefore: 10, meritAfter: 20, delta: 10, status: 'attended' }
+    ]
+    const m: AttendanceMeta = { ...meta, ignored: ['X'] }
+    const wb = buildAttendanceWorkbook(m, aggregateAttendance(withIgnored, ['X']), withIgnored)
+    const det = wb.getWorksheet('成员明细')!
+    const factions: unknown[] = []
+    det.eachRow((row, n) => { if (n > 1) factions.push(row.getCell(2).value) })
+    expect(factions).not.toContain('X')
+    expect(det.rowCount).toBe(results.length + 1)
+    expect(wb.getWorksheet('汇总')!.getCell('B5').value).toBe('X')
   })
 })
 

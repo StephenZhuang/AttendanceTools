@@ -23,7 +23,10 @@ export function buildAttendanceWorkbook(meta: AttendanceMeta, stats: AttendanceS
   for (const x of stats.factions) for (const n of x.absentees) abs.addRow([x.faction, n])
   const det = wb.addWorksheet('成员明细')
   det.addRow(['成员', '门阀', '战功（前）', '战功（后）', '增量', '判定'])
-  for (const r of results) det.addRow([r.name, r.faction, r.meritBefore ?? '', r.meritAfter ?? '', r.delta ?? '', STATUS_LABEL[r.status]])
+  for (const r of results) {
+    if (meta.ignored.includes(r.faction)) continue
+    det.addRow([r.name, r.faction, r.meritBefore ?? '', r.meritAfter ?? '', r.delta ?? '', STATUS_LABEL[r.status]])
+  }
   return wb
 }
 
