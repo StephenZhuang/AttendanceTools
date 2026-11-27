@@ -66,3 +66,9 @@ export function formatLocal(d: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
+
+// 展示用：兼容旧版 UTC ISO 串，统一转本地 YYYY-MM-DD HH:mm:ss
+export function formatDisplay(time: string): string {
+  const d = new Date(time)
+  return Number.isNaN(d.getTime()) ? time : formatLocal(d).replace('T', ' ')
+}

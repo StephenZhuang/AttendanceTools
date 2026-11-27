@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import iconv from 'iconv-lite'
 import { describe, expect, it } from 'vitest'
-import { HEADERS, decodeCsv, formatLocal, parseFileTime, parseMembers } from './csv'
+import { HEADERS, decodeCsv, formatDisplay, formatLocal, parseFileTime, parseMembers } from './csv'
 
 const samplesDir = fileURLToPath(new URL('../../samples', import.meta.url))
 const files = fs.readdirSync(samplesDir).filter(f => f.endsWith('.csv')).sort()
@@ -83,6 +83,19 @@ describe('parseFileTime', () => {
 describe('formatLocal', () => {
   it('Date 转本地朴素时间字符串', () => {
     expect(formatLocal(new Date(2026, 10, 27, 8, 52, 5))).toBe('2026-11-27T08:52:05')
+  })
+})
+
+describe('formatDisplay', () => {
+  it('朴素 T 格式转空格分隔展示', () => {
+    expect(formatDisplay('2026-11-27T08:52:05')).toBe('2026-11-27 08:52:05')
+  })
+  it('旧版 UTC ISO 串转回本地时间', () => {
+    const d = new Date(2026, 10, 27, 3, 0, 0)
+    expect(formatDisplay(d.toISOString())).toBe('2026-11-27 03:00:00')
+  })
+  it('非法字符串原样返回', () => {
+    expect(formatDisplay('不是时间')).toBe('不是时间')
   })
 })
 

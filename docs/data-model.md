@@ -7,7 +7,7 @@
 - SQLite，驱动 sql.js（WebAssembly）。数据库文件：`app.getPath('userData')/attendance.db`
 - 每次写操作后 `db.export()` 全量写盘；启动时读文件载入，文件不存在则建新库
 - 备份 = 复制数据库文件到用户选择的位置
-- 时间统一存本地朴素字符串 `YYYY-MM-DDTHH:mm:ss`，字符串比较即时间比较
+- 时间统一存本地朴素字符串 `YYYY-MM-DDTHH:mm:ss`，字符串比较即时间比较；展示层一律经 `formatDisplay` 转 `YYYY-MM-DD HH:mm:ss`（兼容旧版 UTC ISO 串，转回本地时间）
 
 ## 表结构（schema v1）
 

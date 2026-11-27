@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import fs from 'node:fs'
-import { decodeCsv, parseFileTime, parseMembers } from '../core/csv'
+import { decodeCsv, formatDisplay, parseFileTime, parseMembers } from '../core/csv'
 import { aggregateAttendance } from '../core/stats'
 import type { Api } from '../shared/types'
 import { buildAttendanceWorkbook, buildRangeWorkbook } from './export-excel'
@@ -65,14 +65,14 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
     exportAttendanceExcel: async (id, ignored) => {
       const detail = repo.getAttendanceDetail(id)
       const stats = aggregateAttendance(detail.results, ignored)
-      const file = await saveDialog(`考勤_${detail.meta.startTime.slice(0, 10)}.xlsx`, 'xlsx')
+      const file = await saveDialog(`考勤_${formatDisplay(detail.meta.startTime).slice(0, 10)}.xlsx`, 'xlsx')
       if (!file) return null
       await buildAttendanceWorkbook({ ...detail.meta, ignored }, stats, detail.results).xlsx.writeFile(file)
       return file
     },
     exportRangeExcel: async (seasonId, range, label) => {
       const stats = repo.getRangeStats(seasonId, range)
-      const file = await saveDialog(`统计_${range.start.slice(0, 10)}_${range.end.slice(0, 10)}.xlsx`, 'xlsx')
+      const file = await saveDialog(`统计_${formatDisplay(range.start).slice(0, 10)}_${formatDisplay(range.end).slice(0, 10)}.xlsx`, 'xlsx')
       if (!file) return null
       await buildRangeWorkbook(label, stats).xlsx.writeFile(file)
       return file

@@ -1,6 +1,6 @@
 import { Button, DatePicker, Input, Modal, Space, Table, Toast, Typography } from '@douyinfe/semi-ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { formatLocal } from '../../../core/csv'
+import { formatDisplay, formatLocal } from '../../../core/csv'
 import type { NodeMarker } from '../../../shared/types'
 import { api } from '../api'
 
@@ -99,7 +99,7 @@ export default function SeasonPage({ allianceId, seasonId, seasonStartTime, isLa
             ]}
             columns={[
               { title: '节点', dataIndex: 'name' },
-              { title: '时间', dataIndex: 'time' },
+              { title: '时间', dataIndex: 'time', render: (v: string) => formatDisplay(v) },
               { title: '操作', render: (_: unknown, n: NodeMarker) => n.id === -1 ? null : isLatest && (
                 <Space>
                   <Button size="small" onClick={() => { setEditing(n); setNodeName(n.name); setNodeTime(n.time) }}>编辑</Button>

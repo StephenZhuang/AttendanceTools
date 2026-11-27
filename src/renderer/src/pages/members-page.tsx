@@ -1,5 +1,6 @@
 import { Button, Modal, Select, SideSheet, Space, Table, Tag, Toast, Typography } from '@douyinfe/semi-ui'
 import { useCallback, useEffect, useState } from 'react'
+import { formatDisplay } from '../../../core/csv'
 import type { Member, SnapshotRow } from '../../../shared/types'
 import { api } from '../api'
 
@@ -71,7 +72,7 @@ export default function MembersPage({ allianceId }: Props): JSX.Element {
       <SideSheet title={detail ? `${detail.member.name} 的历史快照` : ''} visible={detail !== null} onCancel={() => setDetail(null)} width={900}>
         {detail && (
           <Table rowKey="id" pagination={false} scroll={{ x: 1600 }} dataSource={detail.snaps} columns={[
-            { title: '时间', dataIndex: 'fileTime', fixed: 'left' },
+            { title: '时间', dataIndex: 'fileTime', fixed: 'left', render: (v: string) => formatDisplay(v) },
             { title: '门阀', dataIndex: 'faction' },
             { title: '战功总量', dataIndex: 'meritTotal' },
             { title: '贡献总量', dataIndex: 'contributionTotal' },

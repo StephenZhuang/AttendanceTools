@@ -1,7 +1,7 @@
 import { Button, DatePicker, Modal, Radio, RadioGroup, Select, Space, Table, Toast, Typography } from '@douyinfe/semi-ui'
 import { toPng } from 'html-to-image'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { formatLocal } from '../../../core/csv'
+import { formatDisplay, formatLocal } from '../../../core/csv'
 import type { AttendanceMeta, MemberStatRow, NodeMarker, RangeStats, TimeRange } from '../../../shared/types'
 import { api } from '../api'
 import ExportView from '../components/export-view'
@@ -70,7 +70,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
       if (my !== seq.current) return
       setStats(s)
       setQueriedRange(range)
-      setLabel(mode === 'time' ? `${range.start} ~ ${range.end}` : `${nodeOptions.find(o => o.value === range.start)?.label ?? range.start} → ${nodeOptions.find(o => o.value === range.end)?.label ?? range.end}`)
+      setLabel(mode === 'time' ? `${formatDisplay(range.start)} ~ ${formatDisplay(range.end)}` : `${nodeOptions.find(o => o.value === range.start)?.label ?? formatDisplay(range.start)} → ${nodeOptions.find(o => o.value === range.end)?.label ?? formatDisplay(range.end)}`)
     } catch (e) {
       Toast.error((e as Error).message)
     }
@@ -159,8 +159,8 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
       )}
       <Typography.Title heading={5}>考勤历史</Typography.Title>
       <Table rowKey="id" pagination={false} dataSource={history} columns={[
-        { title: '开始', dataIndex: 'startTime' },
-        { title: '结束', dataIndex: 'endTime' },
+        { title: '开始', dataIndex: 'startTime', render: (v: string) => formatDisplay(v) },
+        { title: '结束', dataIndex: 'endTime', render: (v: string) => formatDisplay(v) },
         { title: '忽略门阀', dataIndex: 'ignored', render: (v: string[]) => v.join('、') || '无' },
         { title: '操作', render: (_: unknown, r: AttendanceMeta) => (
           <Space>

@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { formatDisplay } from '../core/csv'
 import type { AttendanceMeta, AttendanceStats, MemberResult, RangeStats } from '../shared/types'
 
 const pct = (r: number): string => `${(r * 100).toFixed(1)}%`
@@ -7,7 +8,7 @@ const STATUS_LABEL = { attended: '出勤', absent: '缺勤', new: '新人不计'
 export function buildAttendanceWorkbook(meta: AttendanceMeta, stats: AttendanceStats, results: MemberResult[]): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook()
   wb.addWorksheet('汇总').addRows([
-    ['考勤区间', `${meta.startTime} ~ ${meta.endTime}`],
+    ['考勤区间', `${formatDisplay(meta.startTime)} ~ ${formatDisplay(meta.endTime)}`],
     ['全盟出勤率', pct(stats.rate)],
     ['应考勤人数', stats.eligible],
     ['出勤人数', stats.attended],

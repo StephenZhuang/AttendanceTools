@@ -2,6 +2,7 @@ import { Button, CheckboxGroup, Space, Spin, Table, Toast, Typography } from '@d
 import { toPng } from 'html-to-image'
 import { useEffect, useRef, useState } from 'react'
 import { aggregateAttendance } from '../../../core/stats'
+import { formatDisplay } from '../../../core/csv'
 import type { AttendanceDetail } from '../../../shared/types'
 import { api } from '../api'
 import ExportView from '../components/export-view'
@@ -24,7 +25,7 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   if (!detail) return <Spin />
   const stats = aggregateAttendance(detail.results, ignored)
   const allFactions = [...new Set(detail.results.map(r => r.faction))]
-  const model = { kind: 'attendance' as const, title: '三战考勤', subtitle: `${detail.meta.startTime} ~ ${detail.meta.endTime}`, stats }
+  const model = { kind: 'attendance' as const, title: '三战考勤', subtitle: `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}`, stats }
 
   const toggle = async (list: string[]): Promise<void> => {
     const prev = ignored
@@ -41,7 +42,7 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   const exportPng = async (): Promise<void> => {
     try {
       const dataUrl = await toPng(exportRef.current!, { pixelRatio: 2, backgroundColor: '#ffffff' })
-      const file = await api.savePng(dataUrl, `考勤_${detail.meta.startTime.slice(0, 10)}.png`)
+      const file = await api.savePng(dataUrl, `考勤_${formatDisplay(detail.meta.startTime).slice(0, 10)}.png`)
       if (file) Toast.success(`已导出 ${file}`)
     } catch (e) {
       Toast.error((e as Error).message)
@@ -58,7 +59,7 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
 
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
-      <Typography.Title heading={4}>考勤结果　{detail.meta.startTime} ~ {detail.meta.endTime}</Typography.Title>
+      <Typography.Title heading={4}>考勤结果　{formatDisplay(detail.meta.startTime)} ~ {formatDisplay(detail.meta.endTime)}</Typography.Title>
       <Typography.Title heading={2}>全盟出勤率 {pct(stats.rate)}（{stats.attended}/{stats.eligible}）</Typography.Title>
       <Space>
         <span>忽略门阀（仅本次）：</span>
