@@ -24,18 +24,31 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
   const [history, setHistory] = useState<AttendanceMeta[]>([])
   const [stats, setStats] = useState<RangeStats | null>(null)
   const [label, setLabel] = useState('')
+  const [queriedRange, setQueriedRange] = useState<TimeRange | null>(null)
   const exportRef = useRef<HTMLDivElement>(null)
+  const seq = useRef(0)
 
   const reload = useCallback(async () => {
+    const my = ++seq.current
     try {
-      setNodes(await api.listNodes(seasonId))
-      setHistory(await api.listAttendances(seasonId))
+      const ns = await api.listNodes(seasonId)
+      const hs = await api.listAttendances(seasonId)
+      if (my !== seq.current) return
+      setNodes(ns)
+      setHistory(hs)
     } catch (e) {
       Toast.error((e as Error).message)
     }
   }, [seasonId])
 
-  useEffect(() => { reload(); setStats(null) }, [reload])
+  useEffect(() => {
+    reload()
+    setStats(null)
+    setQueriedRange(null)
+    setTimeRange(null)
+    setNodeStart(null)
+    setNodeEnd(null)
+  }, [reload])
 
   const nodeOptions = [
     { label: '赛季开始（内置）', value: seasonStartTime },
@@ -51,8 +64,12 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
   const query = async (): Promise<void> => {
     const range = currentRange()
     if (!range) { Toast.warning('请选择完整的统计范围'); return }
+    const my = ++seq.current
     try {
-      setStats(await api.getRangeStats(seasonId, range))
+      const s = await api.getRangeStats(seasonId, range)
+      if (my !== seq.current) return
+      setStats(s)
+      setQueriedRange(range)
       setLabel(mode === 'time' ? `${range.start} ~ ${range.end}` : `${nodeOptions.find(o => o.value === range.start)?.label ?? range.start} → ${nodeOptions.find(o => o.value === range.end)?.label ?? range.end}`)
     } catch (e) {
       Toast.error((e as Error).message)
@@ -78,17 +95,16 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
     if (!stats) return
     try {
       const dataUrl = await toPng(exportRef.current!, { pixelRatio: 2, backgroundColor: '#ffffff' })
-      const file = await api.savePng(dataUrl, `统计_${label}.png`)
+      const file = await api.savePng(dataUrl, `统计_${label.replace(/:/g, '-')}.png`)
       if (file) Toast.success(`已导出 ${file}`)
     } catch (e) {
       Toast.error((e as Error).message)
     }
   }
   const exportExcel = async (): Promise<void> => {
-    const range = currentRange()
-    if (!range || !stats) return
+    if (!queriedRange || !stats) return
     try {
-      const file = await api.exportRangeExcel(seasonId, range, label)
+      const file = await api.exportRangeExcel(seasonId, queriedRange, label)
       if (file) Toast.success(`已导出 ${file}`)
     } catch (e) {
       Toast.error((e as Error).message)
