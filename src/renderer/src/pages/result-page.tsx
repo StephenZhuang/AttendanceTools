@@ -16,7 +16,9 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   const exportRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    api.getAttendanceDetail(attendanceId).then(d => { setDetail(d); setIgnored(d.meta.ignored) })
+    api.getAttendanceDetail(attendanceId)
+      .then(d => { setDetail(d); setIgnored(d.meta.ignored) })
+      .catch(e => Toast.error((e as Error).message))
   }, [attendanceId])
 
   if (!detail) return <Spin />
@@ -25,17 +27,33 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   const model = { kind: 'attendance' as const, title: '三战考勤', subtitle: `${detail.meta.startTime} ~ ${detail.meta.endTime}`, stats }
 
   const toggle = async (list: string[]): Promise<void> => {
+    const prev = ignored
     setIgnored(list)
-    if (isLatest) await api.updateIgnored(seasonId, attendanceId, list)
+    if (isLatest) {
+      try {
+        await api.updateIgnored(seasonId, attendanceId, list)
+      } catch (e) {
+        setIgnored(prev)
+        Toast.error((e as Error).message)
+      }
+    }
   }
   const exportPng = async (): Promise<void> => {
-    const dataUrl = await toPng(exportRef.current!, { pixelRatio: 2, backgroundColor: '#ffffff' })
-    const file = await api.savePng(dataUrl, `考勤_${detail.meta.startTime.slice(0, 10)}.png`)
-    if (file) Toast.success(`已导出 ${file}`)
+    try {
+      const dataUrl = await toPng(exportRef.current!, { pixelRatio: 2, backgroundColor: '#ffffff' })
+      const file = await api.savePng(dataUrl, `考勤_${detail.meta.startTime.slice(0, 10)}.png`)
+      if (file) Toast.success(`已导出 ${file}`)
+    } catch (e) {
+      Toast.error((e as Error).message)
+    }
   }
   const exportExcel = async (): Promise<void> => {
-    const file = await api.exportAttendanceExcel(attendanceId)
-    if (file) Toast.success(`已导出 ${file}`)
+    try {
+      const file = await api.exportAttendanceExcel(attendanceId, ignored)
+      if (file) Toast.success(`已导出 ${file}`)
+    } catch (e) {
+      Toast.error((e as Error).message)
+    }
   }
 
   return (

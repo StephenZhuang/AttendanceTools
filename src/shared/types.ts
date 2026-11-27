@@ -111,7 +111,7 @@ export interface Api {
   mergeMembers(oldId: number, targetId: number): void
   getRangeStats(seasonId: number, range: TimeRange): RangeStats
   savePng(dataUrl: string, defaultName: string): Promise<string | null>
-  exportAttendanceExcel(id: number): Promise<string | null>
+  exportAttendanceExcel(attendanceId: number, ignored: string[]): Promise<string | null>
   exportRangeExcel(seasonId: number, range: TimeRange, label: string): Promise<string | null>
   backupDatabase(): Promise<string | null>
 }

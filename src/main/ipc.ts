@@ -62,9 +62,9 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
       fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'))
       return file
     },
-    exportAttendanceExcel: async id => {
+    exportAttendanceExcel: async (id, ignored) => {
       const detail = repo.getAttendanceDetail(id)
-      const stats = aggregateAttendance(detail.results, detail.meta.ignored)
+      const stats = aggregateAttendance(detail.results, ignored)
       const file = await saveDialog(`考勤_${detail.meta.startTime.slice(0, 10)}.xlsx`, 'xlsx')
       if (!file) return null
       await buildAttendanceWorkbook(detail.meta, stats, detail.results).xlsx.writeFile(file)
