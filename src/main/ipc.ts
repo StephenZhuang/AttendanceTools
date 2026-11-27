@@ -1,0 +1,90 @@
+import { BrowserWindow, dialog, ipcMain } from 'electron'
+import fs from 'node:fs'
+import { decodeCsv, parseFileTime, parseMembers } from '../core/csv'
+import { aggregateAttendance } from '../core/stats'
+import type { Api } from '../shared/types'
+import { buildAttendanceWorkbook, buildRangeWorkbook } from './export-excel'
+import type { Repo } from './repo'
+
+export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: () => BrowserWindow | null }): void {
+  // 归档赛季只读守卫（spec §3）
+  const guard = (seasonId: number): void => {
+    if (!repo.isLatestSeason(seasonId)) throw new Error('归档赛季只读，不可修改')
+  }
+  const saveDialog = async (defaultName: string, ext: string): Promise<string | null> => {
+    const opts = { defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }
+    const w = deps.win()
+    const res = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts)
+    return res.canceled || !res.filePath ? null : res.filePath
+  }
+  const handlers: Api = {
+    listAlliances: () => repo.listAlliances(),
+    createAlliance: name => repo.createAlliance(name),
+    getSetting: key => repo.getSetting(key),
+    setSetting: (key, value) => repo.setSetting(key, value),
+    listSeasons: allianceId => repo.listSeasons(allianceId),
+    createSeason: (allianceId, name, startTime) => repo.createSeason(allianceId, name, startTime),
+    listNodes: seasonId => repo.listNodes(seasonId),
+    saveNode: (seasonId, id, name, time) => { guard(seasonId); return repo.saveNode(seasonId, id, name, time) },
+    deleteNode: (seasonId, id) => { guard(seasonId); repo.deleteNode(id) },
+    previewAttendance: (before, after) => {
+      const beforeRaw = decodeCsv(before.buf)
+      const afterRaw = decodeCsv(after.buf)
+      const beforeRows = parseMembers(beforeRaw)
+      const afterRows = parseMembers(afterRaw)
+      const bn = new Set(beforeRows.map(r => r.name))
+      const an = new Set(afterRows.map(r => r.name))
+      return {
+        beforeName: before.name, afterName: after.name,
+        beforeTime: parseFileTime(before.name), afterTime: parseFileTime(after.name),
+        common: beforeRows.filter(r => an.has(r.name)).length,
+        newcomers: afterRows.filter(r => !bn.has(r.name)).map(r => r.name),
+        leavers: beforeRows.filter(r => !an.has(r.name)).map(r => r.name),
+        beforeRows, afterRows, beforeRaw, afterRaw
+      }
+    },
+    createAttendance: (seasonId, startTime, endTime, ignored, before, after) => {
+      guard(seasonId)
+      return repo.createAttendance(seasonId, startTime, endTime, ignored, before, after)
+    },
+    listAttendances: seasonId => repo.listAttendances(seasonId),
+    getAttendanceDetail: id => repo.getAttendanceDetail(id),
+    updateIgnored: (seasonId, id, ignored) => { guard(seasonId); repo.updateIgnored(id, ignored) },
+    deleteAttendance: (seasonId, id) => { guard(seasonId); repo.deleteAttendance(id) },
+    getLastIgnored: allianceId => repo.getLastIgnored(allianceId),
+    listMembers: allianceId => repo.listMembers(allianceId),
+    getMemberSnapshots: memberId => repo.getMemberSnapshots(memberId),
+    mergeMembers: (oldId, targetId) => repo.mergeMembers(oldId, targetId),
+    getRangeStats: (seasonId, range) => repo.getRangeStats(seasonId, range),
+    savePng: async (dataUrl, defaultName) => {
+      const file = await saveDialog(defaultName, 'png')
+      if (!file) return null
+      fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'))
+      return file
+    },
+    exportAttendanceExcel: async id => {
+      const detail = repo.getAttendanceDetail(id)
+      const stats = aggregateAttendance(detail.results, detail.meta.ignored)
+      const file = await saveDialog(`考勤_${detail.meta.startTime.slice(0, 10)}.xlsx`, 'xlsx')
+      if (!file) return null
+      await buildAttendanceWorkbook(detail.meta, stats, detail.results).xlsx.writeFile(file)
+      return file
+    },
+    exportRangeExcel: async (seasonId, range, label) => {
+      const stats = repo.getRangeStats(seasonId, range)
+      const file = await saveDialog(`统计_${range.start.slice(0, 10)}_${range.end.slice(0, 10)}.xlsx`, 'xlsx')
+      if (!file) return null
+      await buildRangeWorkbook(label, stats).xlsx.writeFile(file)
+      return file
+    },
+    backupDatabase: async () => {
+      const file = await saveDialog(`attendance-backup-${new Date().toISOString().slice(0, 10)}.db`, 'db')
+      if (!file) return null
+      fs.writeFileSync(file, Buffer.from(deps.dbBytes()))
+      return file
+    }
+  }
+  for (const [name, fn] of Object.entries(handlers)) {
+    ipcMain.handle(`api:${name}`, (_event, ...args: unknown[]) => (fn as (...a: unknown[]) => unknown)(...args))
+  }
+}

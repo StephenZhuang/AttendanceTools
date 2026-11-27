@@ -1,2 +1,19 @@
-// IPC 桥：Task 8 实现 window.api
-export {}
+import { contextBridge, ipcRenderer } from 'electron'
+import type { Api } from '../shared/types'
+
+type AsyncApi = { [K in keyof Api]: (...args: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> }
+
+const METHODS: (keyof Api)[] = [
+  'listAlliances', 'createAlliance', 'getSetting', 'setSetting',
+  'listSeasons', 'createSeason', 'listNodes', 'saveNode', 'deleteNode',
+  'previewAttendance', 'createAttendance', 'listAttendances', 'getAttendanceDetail',
+  'updateIgnored', 'deleteAttendance', 'getLastIgnored',
+  'listMembers', 'getMemberSnapshots', 'mergeMembers', 'getRangeStats',
+  'savePng', 'exportAttendanceExcel', 'exportRangeExcel', 'backupDatabase'
+]
+
+const api = Object.fromEntries(
+  METHODS.map(m => [m, (...args: unknown[]) => ipcRenderer.invoke(`api:${m}`, ...args)])
+) as AsyncApi
+
+contextBridge.exposeInMainWorld('api', api)

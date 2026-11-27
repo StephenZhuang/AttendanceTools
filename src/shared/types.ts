@@ -85,4 +85,33 @@ export interface PreviewResult {
   beforeTime: string | null; afterTime: string | null
   common: number; newcomers: string[]; leavers: string[]
   beforeRows: MemberRow[]; afterRows: MemberRow[]
+  beforeRaw: string; afterRaw: string
+}
+
+// IPC 契约：主进程实现 Api，preload 包装为 Promise 版暴露 window.api
+export interface Api {
+  listAlliances(): Alliance[]
+  createAlliance(name: string): Alliance
+  getSetting(key: string): string | null
+  setSetting(key: string, value: string): void
+  listSeasons(allianceId: number): Season[]
+  createSeason(allianceId: number, name: string, startTime: string): Season
+  listNodes(seasonId: number): NodeMarker[]
+  saveNode(seasonId: number, id: number | null, name: string, time: string): NodeMarker
+  deleteNode(seasonId: number, id: number): void
+  previewAttendance(before: { name: string; buf: Uint8Array }, after: { name: string; buf: Uint8Array }): PreviewResult
+  createAttendance(seasonId: number, startTime: string, endTime: string, ignored: string[], before: UploadInput, after: UploadInput): AttendanceMeta
+  listAttendances(seasonId: number): AttendanceMeta[]
+  getAttendanceDetail(id: number): AttendanceDetail
+  updateIgnored(seasonId: number, id: number, ignored: string[]): void
+  deleteAttendance(seasonId: number, id: number): void
+  getLastIgnored(allianceId: number): string[]
+  listMembers(allianceId: number): Member[]
+  getMemberSnapshots(memberId: number): SnapshotRow[]
+  mergeMembers(oldId: number, targetId: number): void
+  getRangeStats(seasonId: number, range: TimeRange): RangeStats
+  savePng(dataUrl: string, defaultName: string): Promise<string | null>
+  exportAttendanceExcel(id: number): Promise<string | null>
+  exportRangeExcel(seasonId: number, range: TimeRange, label: string): Promise<string | null>
+  backupDatabase(): Promise<string | null>
 }

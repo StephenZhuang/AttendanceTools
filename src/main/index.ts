@@ -1,26 +1,41 @@
 import { app, BrowserWindow } from 'electron'
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
+import { openDb } from './db'
+import { registerIpc } from './ipc'
+import { Repo } from './repo'
+
+const req = createRequire(__filename)
+
+let mainWindow: BrowserWindow | null = null
 
 function createWindow(): void {
-  const win = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1280,
     height: 860,
     title: '三战考勤工具',
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      sandbox: false
-    }
+    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: false }
   })
   if (process.env.ELECTRON_RENDERER_URL) {
-    win.loadURL(process.env.ELECTRON_RENDERER_URL)
+    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
-    win.loadFile(path.join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 }
 
-app.whenReady().then(() => {
+async function bootstrap(): Promise<void> {
+  const wasm = new Uint8Array(fs.readFileSync(req.resolve('sql.js/dist/sql-wasm.wasm')))
+  const dbPath = path.join(app.getPath('userData'), 'attendance.db')
+  const existing = fs.existsSync(dbPath) ? new Uint8Array(fs.readFileSync(dbPath)) : undefined
+  const db = await openDb(wasm, existing)
+  const repo = new Repo(db, () => fs.writeFileSync(dbPath, Buffer.from(db.export())))
+  registerIpc(repo, { dbBytes: () => db.export(), win: () => mainWindow })
   createWindow()
+}
+
+app.whenReady().then(() => {
+  bootstrap()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
