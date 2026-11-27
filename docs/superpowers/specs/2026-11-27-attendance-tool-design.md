@@ -9,6 +9,7 @@
 
 - 平台：Windows + macOS
 - 技术栈（已确认）：Electron + React + TypeScript
+- UI（已确认）：Semi Design 组件库，简洁浅色工具风；细节在原型阶段按实际效果调整
 - 数据：单机本地存储（SQLite），无账号、无云同步；提供数据备份导出
 - 界面语言：中文
 
