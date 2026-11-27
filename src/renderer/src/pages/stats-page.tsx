@@ -1,10 +1,12 @@
-import { Button, DatePicker, Modal, Radio, RadioGroup, Select, Space, Table, Toast, Typography } from '@douyinfe/semi-ui'
+import { IconClock, IconDownload, IconFile, IconHistogram, IconSearch, IconUserGroup } from '@douyinfe/semi-icons'
+import { Button, DatePicker, Modal, Radio, RadioGroup, Select, Space, Table, Toast } from '@douyinfe/semi-ui'
 import { toPng } from 'html-to-image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDisplay, formatLocal } from '../../../core/csv'
 import type { AttendanceMeta, MemberStatRow, NodeMarker, RangeStats, TimeRange } from '../../../shared/types'
 import { api } from '../api'
 import ExportView from '../components/export-view'
+import { HeroRate, Panel, PanelTitle, RateBar } from '../components/ui'
 
 interface Props {
   seasonId: number
@@ -12,8 +14,6 @@ interface Props {
   isLatest: boolean
   onView: (attendanceId: number) => void
 }
-
-const pct = (r: number): string => `${(r * 100).toFixed(1)}%`
 
 export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView }: Props): JSX.Element {
   const [mode, setMode] = useState<'time' | 'node'>('time')
@@ -113,62 +113,73 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
 
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
-      <Typography.Title heading={4}>赛季统计</Typography.Title>
-      <Space wrap>
-        <RadioGroup value={mode} onChange={e => setMode(e.target.value as 'time' | 'node')}>
-          <Radio value="time">时间范围</Radio>
-          <Radio value="node">节点范围</Radio>
-        </RadioGroup>
-        {mode === 'time' ? (
-          <DatePicker type="dateTimeRange" value={timeRange ? [new Date(timeRange.start), new Date(timeRange.end)] : undefined}
-            onChange={v => {
-              const arr = v as Date[] | null
-              setTimeRange(arr && arr.length === 2 ? { start: formatLocal(arr[0]), end: formatLocal(arr[1]) } : null)
-            }} />
-        ) : (
-          <>
-            <Select placeholder="起节点" style={{ width: 200 }} optionList={nodeOptions} value={nodeStart ?? undefined} onChange={v => setNodeStart(v as string)} />
-            <Select placeholder="止节点" style={{ width: 200 }} optionList={nodeOptions} value={nodeEnd ?? undefined} onChange={v => setNodeEnd(v as string)} />
-          </>
-        )}
-        <Button theme="solid" onClick={query}>查询</Button>
-      </Space>
+      <Panel>
+        <PanelTitle icon={<IconSearch />}>统计范围</PanelTitle>
+        <Space wrap>
+          <RadioGroup value={mode} onChange={e => setMode(e.target.value as 'time' | 'node')}>
+            <Radio value="time">时间范围</Radio>
+            <Radio value="node">节点范围</Radio>
+          </RadioGroup>
+          {mode === 'time' ? (
+            <DatePicker type="dateTimeRange" value={timeRange ? [new Date(timeRange.start), new Date(timeRange.end)] : undefined}
+              onChange={v => {
+                const arr = v as Date[] | null
+                setTimeRange(arr && arr.length === 2 ? { start: formatLocal(arr[0]), end: formatLocal(arr[1]) } : null)
+              }} />
+          ) : (
+            <>
+              <Select placeholder="起节点" style={{ width: 200 }} optionList={nodeOptions} value={nodeStart ?? undefined} onChange={v => setNodeStart(v as string)} />
+              <Select placeholder="止节点" style={{ width: 200 }} optionList={nodeOptions} value={nodeEnd ?? undefined} onChange={v => setNodeEnd(v as string)} />
+            </>
+          )}
+          <Button theme="solid" type="primary" icon={<IconSearch />} onClick={query}>查询</Button>
+        </Space>
+      </Panel>
       {stats && (
         <>
-          <Typography.Title heading={3}>全盟出勤率 {pct(stats.allianceRate)}（{stats.attendanceCount} 次考勤，各次简单平均）</Typography.Title>
-          <Table rowKey="faction" pagination={false} dataSource={stats.factions} columns={[
-            { title: '门阀', dataIndex: 'faction' },
-            { title: '出勤率（简单平均）', dataIndex: 'rate', render: (v: number) => pct(v) },
-            { title: '参与考勤次数', dataIndex: 'attendances' }
-          ]} />
-          <Table rowKey="memberId" dataSource={stats.members} columns={[
-            { title: '成员', dataIndex: 'name' },
-            { title: '门阀', dataIndex: 'faction' },
-            { title: '应参与', dataIndex: 'eligible' },
-            { title: '出勤', dataIndex: 'attended' },
-            { title: '出勤率', dataIndex: 'rate', render: (v: number) => pct(v), sorter: (a?: MemberStatRow, b?: MemberStatRow) => (a?.rate ?? 0) - (b?.rate ?? 0) }
-          ]} />
-          <Space>
-            <Button theme="solid" onClick={exportPng}>生成 PNG 长图</Button>
-            <Button theme="solid" onClick={exportExcel}>生成 Excel</Button>
-          </Space>
+          <HeroRate rate={stats.allianceRate} caption="全盟出勤率"
+            sub={`${label} · ${stats.attendanceCount} 次考勤，各次简单平均`} />
+          <Panel delay={60}>
+            <PanelTitle icon={<IconHistogram />}>门阀出勤</PanelTitle>
+            <Table rowKey="faction" pagination={false} dataSource={stats.factions} columns={[
+              { title: '门阀', dataIndex: 'faction' },
+              { title: '出勤率（简单平均）', dataIndex: 'rate', render: (v: number) => <RateBar rate={v} /> },
+              { title: '参与考勤次数', dataIndex: 'attendances' }
+            ]} />
+          </Panel>
+          <Panel delay={120}>
+            <PanelTitle icon={<IconUserGroup />} tint="cyan">成员出勤</PanelTitle>
+            <Table rowKey="memberId" dataSource={stats.members} columns={[
+              { title: '成员', dataIndex: 'name' },
+              { title: '门阀', dataIndex: 'faction' },
+              { title: '应参与', dataIndex: 'eligible' },
+              { title: '出勤', dataIndex: 'attended' },
+              { title: '出勤率', dataIndex: 'rate', render: (v: number) => <RateBar rate={v} />, sorter: (a?: MemberStatRow, b?: MemberStatRow) => (a?.rate ?? 0) - (b?.rate ?? 0) }
+            ]} />
+            <div className="panel-actions">
+              <Button theme="solid" type="primary" icon={<IconDownload />} onClick={exportPng}>生成 PNG 长图</Button>
+              <Button theme="solid" icon={<IconFile />} onClick={exportExcel}>生成 Excel</Button>
+            </div>
+          </Panel>
           <div ref={exportRef} style={{ position: 'fixed', left: -10000, top: 0 }}>
             <ExportView model={{ kind: 'range', title: '三战考勤统计', subtitle: label, stats }} />
           </div>
         </>
       )}
-      <Typography.Title heading={5}>考勤历史</Typography.Title>
-      <Table rowKey="id" pagination={false} dataSource={history} columns={[
-        { title: '开始', dataIndex: 'startTime', render: (v: string) => formatDisplay(v) },
-        { title: '结束', dataIndex: 'endTime', render: (v: string) => formatDisplay(v) },
-        { title: '忽略门阀', dataIndex: 'ignored', render: (v: string[]) => v.join('、') || '无' },
-        { title: '操作', render: (_: unknown, r: AttendanceMeta) => (
-          <Space>
-            <Button size="small" onClick={() => onView(r.id)}>查看</Button>
-            {isLatest && <Button size="small" type="danger" onClick={() => remove(r.id)}>删除</Button>}
-          </Space>
-        ) }
-      ]} />
+      <Panel delay={stats ? 180 : 60}>
+        <PanelTitle icon={<IconClock />} tint="amber">考勤历史</PanelTitle>
+        <Table rowKey="id" pagination={false} dataSource={history} columns={[
+          { title: '开始', dataIndex: 'startTime', render: (v: string) => formatDisplay(v) },
+          { title: '结束', dataIndex: 'endTime', render: (v: string) => formatDisplay(v) },
+          { title: '忽略门阀', dataIndex: 'ignored', render: (v: string[]) => v.join('、') || '无' },
+          { title: '操作', render: (_: unknown, r: AttendanceMeta) => (
+            <Space>
+              <Button size="small" onClick={() => onView(r.id)}>查看</Button>
+              {isLatest && <Button size="small" type="danger" onClick={() => remove(r.id)}>删除</Button>}
+            </Space>
+          ) }
+        ]} />
+      </Panel>
     </Space>
   )
 }

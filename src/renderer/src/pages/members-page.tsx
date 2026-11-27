@@ -1,8 +1,10 @@
-import { Button, Modal, Select, SideSheet, Space, Table, Tag, Toast, Typography } from '@douyinfe/semi-ui'
+import { IconUserGroup } from '@douyinfe/semi-icons'
+import { Button, Modal, Select, SideSheet, Space, Table, Tag, Toast } from '@douyinfe/semi-ui'
 import { useCallback, useEffect, useState } from 'react'
 import { formatDisplay } from '../../../core/csv'
 import type { Member, SnapshotRow } from '../../../shared/types'
 import { api } from '../api'
+import { Panel, PanelTitle } from '../components/ui'
 
 interface Props { allianceId: number }
 
@@ -53,22 +55,24 @@ export default function MembersPage({ allianceId }: Props): JSX.Element {
 
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
-      <Typography.Title heading={4}>成员档案</Typography.Title>
-      <Space>
-        <Select value={filter} onChange={v => setFilter(v as typeof filter)} style={{ width: 140 }}
-          optionList={[{ label: '全部', value: 'all' }, { label: '在盟', value: 'active' }, { label: '退盟', value: 'left' }]} />
-        <span>改名合并：</span>
-        <Select placeholder="旧成员" style={{ width: 180 }} filter value={oldId ?? undefined}
-          optionList={mergeable.map(m => ({ label: m.name, value: m.id }))} onChange={v => setOldId(v as number)} />
-        <Select placeholder="目标成员" style={{ width: 180 }} filter value={targetId ?? undefined}
-          optionList={mergeable.map(m => ({ label: m.name, value: m.id }))} onChange={v => setTargetId(v as number)} />
-        <Button type="danger" onClick={doMerge}>合并</Button>
-      </Space>
-      <Table rowKey="id" dataSource={shown} columns={[
-        { title: '昵称', dataIndex: 'name' },
-        { title: '状态', dataIndex: 'status', render: (v: Member['status']) => <Tag color={STATUS_COLOR[v]}>{STATUS_LABEL[v]}</Tag> },
-        { title: '操作', render: (_: unknown, m: Member) => <Button size="small" onClick={() => openDetail(m)}>档案</Button> }
-      ]} />
+      <Panel>
+        <PanelTitle icon={<IconUserGroup />}>成员档案</PanelTitle>
+        <Space wrap style={{ marginBottom: 16 }}>
+          <Select value={filter} onChange={v => setFilter(v as typeof filter)} style={{ width: 140 }}
+            optionList={[{ label: '全部', value: 'all' }, { label: '在盟', value: 'active' }, { label: '退盟', value: 'left' }]} />
+          <span style={{ color: '#5b6478', fontSize: 13 }}>改名合并：</span>
+          <Select placeholder="旧成员" style={{ width: 180 }} filter value={oldId ?? undefined}
+            optionList={mergeable.map(m => ({ label: m.name, value: m.id }))} onChange={v => setOldId(v as number)} />
+          <Select placeholder="目标成员" style={{ width: 180 }} filter value={targetId ?? undefined}
+            optionList={mergeable.map(m => ({ label: m.name, value: m.id }))} onChange={v => setTargetId(v as number)} />
+          <Button type="danger" onClick={doMerge}>合并</Button>
+        </Space>
+        <Table rowKey="id" dataSource={shown} columns={[
+          { title: '昵称', dataIndex: 'name' },
+          { title: '状态', dataIndex: 'status', render: (v: Member['status']) => <Tag color={STATUS_COLOR[v]}>{STATUS_LABEL[v]}</Tag> },
+          { title: '操作', render: (_: unknown, m: Member) => <Button size="small" onClick={() => openDetail(m)}>档案</Button> }
+        ]} />
+      </Panel>
       <SideSheet title={detail ? `${detail.member.name} 的历史快照` : ''} visible={detail !== null} onCancel={() => setDetail(null)} width={900}>
         {detail && (
           <Table rowKey="id" pagination={false} scroll={{ x: 1600 }} dataSource={detail.snaps} columns={[
