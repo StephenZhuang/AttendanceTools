@@ -21,6 +21,7 @@ export default function MembersPage({ allianceId }: Props): JSX.Element {
     } catch (e) { Toast.error((e as Error).message) }
   }, [allianceId])
   useEffect(() => { reload() }, [reload])
+  useEffect(() => { setDetail(null); setOldId(null); setTargetId(null) }, [allianceId])
 
   const shown = members.filter(m => m.status !== 'merged' && (filter === 'all' || m.status === filter))
   const mergeable = members.filter(m => m.status !== 'merged')
