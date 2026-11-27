@@ -73,5 +73,7 @@ export async function openDb(wasmBinary: Uint8Array, existing?: Uint8Array): Pro
   const SQL = await initSqlJs({ wasmBinary: wasmBinary as unknown as ArrayBuffer })
   const db = existing ? new SQL.Database(existing) : new SQL.Database()
   db.run(SCHEMA)
+  // sql.js 默认关闭外键约束，须每次连接（含加载既有库）后开启
+  db.run('PRAGMA foreign_keys = ON')
   return db
 }

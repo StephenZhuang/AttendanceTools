@@ -67,6 +67,13 @@ describe('同盟/赛季/节点/设置', () => {
   })
 })
 
+describe('外键约束', () => {
+  it('非法外键写入被拒绝', async () => {
+    const repo = await freshRepo()
+    expect(() => repo.createSeason(999, 'S1', '2026-01-01T00:00:00')).toThrow()
+  })
+})
+
 describe('考勤存取与成员建档', () => {
   it('真实样例入库：256 人建档，判定 121 出勤，快照全字段留档', async () => {
     const repo = await freshRepo()

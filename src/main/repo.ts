@@ -11,11 +11,14 @@ export class Repo {
 
   private all(sql: string, params: SqlValue[] = []): Row[] {
     const stmt = this.db.prepare(sql)
-    stmt.bind(params)
-    const rows: Row[] = []
-    while (stmt.step()) rows.push(stmt.getAsObject())
-    stmt.free()
-    return rows
+    try {
+      stmt.bind(params)
+      const rows: Row[] = []
+      while (stmt.step()) rows.push(stmt.getAsObject())
+      return rows
+    } finally {
+      stmt.free()
+    }
   }
 
   private inBatch = false
