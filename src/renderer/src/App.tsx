@@ -34,8 +34,12 @@ export default function App(): JSX.Element {
   }
 
   const backup = async (): Promise<void> => {
-    const file = await api.backupDatabase()
-    if (file) Toast.success(`已备份到 ${file}`)
+    try {
+      const file = await api.backupDatabase()
+      if (file) Toast.success(`已备份到 ${file}`)
+    } catch (e) {
+      Toast.error((e as Error).message)
+    }
   }
 
   return (
