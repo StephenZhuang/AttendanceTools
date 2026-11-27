@@ -1,0 +1,77 @@
+import initSqlJs, { type Database } from 'sql.js'
+
+// 表结构事实源：docs/data-model.md（schema v1）
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS alliance (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS season (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alliance_id INTEGER NOT NULL REFERENCES alliance(id),
+  name TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS node (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  season_id INTEGER NOT NULL REFERENCES season(id),
+  name TEXT NOT NULL,
+  time TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS member (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alliance_id INTEGER NOT NULL REFERENCES alliance(id),
+  name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  merged_into_id INTEGER REFERENCES member(id),
+  created_at TEXT NOT NULL,
+  UNIQUE(alliance_id, name)
+);
+CREATE TABLE IF NOT EXISTS attendance (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  season_id INTEGER NOT NULL REFERENCES season(id),
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  ignored TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS upload (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  attendance_id INTEGER NOT NULL REFERENCES attendance(id),
+  filename TEXT NOT NULL,
+  file_time TEXT NOT NULL,
+  raw_csv TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS member_snapshot (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  upload_id INTEGER NOT NULL REFERENCES upload(id),
+  member_id INTEGER NOT NULL REFERENCES member(id),
+  name TEXT NOT NULL,
+  alliance_rank INTEGER NOT NULL,
+  server_rank INTEGER NOT NULL,
+  contribution_week INTEGER NOT NULL,
+  merit_week INTEGER NOT NULL,
+  assist_week INTEGER NOT NULL,
+  donation_week INTEGER NOT NULL,
+  contribution_total INTEGER NOT NULL,
+  merit_total INTEGER NOT NULL,
+  assist_total INTEGER NOT NULL,
+  donation_total INTEGER NOT NULL,
+  power INTEGER NOT NULL,
+  region TEXT NOT NULL,
+  faction TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_setting (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`
+
+export async function openDb(wasmBinary: Uint8Array, existing?: Uint8Array): Promise<Database> {
+  const SQL = await initSqlJs({ wasmBinary: wasmBinary as unknown as ArrayBuffer })
+  const db = existing ? new SQL.Database(existing) : new SQL.Database()
+  db.run(SCHEMA)
+  return db
+}

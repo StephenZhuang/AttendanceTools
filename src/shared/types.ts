@@ -71,3 +71,18 @@ export interface RangeStats {
   members: MemberStatRow[]
   factions: FactionSeasonRow[]
 }
+
+export interface Alliance { id: number; name: string }
+export interface Season { id: number; allianceId: number; name: string; startTime: string; isLatest: boolean }
+export interface NodeMarker { id: number; seasonId: number; name: string; time: string }
+export interface Member { id: number; allianceId: number; name: string; status: 'active' | 'left' | 'merged'; mergedIntoId: number | null }
+export interface AttendanceMeta { id: number; seasonId: number; startTime: string; endTime: string; ignored: string[]; createdAt: string }
+export interface AttendanceDetail { meta: AttendanceMeta; results: MemberResult[]; memberIds: Record<string, number> }
+export interface SnapshotRow extends MemberRow { id: number; uploadId: number; memberId: number; fileTime: string }
+export interface UploadInput { filename: string; fileTime: string; rawCsv: string; rows: MemberRow[] }
+export interface PreviewResult {
+  beforeName: string; afterName: string
+  beforeTime: string | null; afterTime: string | null
+  common: number; newcomers: string[]; leavers: string[]
+  beforeRows: MemberRow[]; afterRows: MemberRow[]
+}
