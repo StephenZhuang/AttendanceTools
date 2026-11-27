@@ -18,9 +18,29 @@ export class Repo {
     return rows
   }
 
+  private inBatch = false
+
+  // 多语句变更包在事务里：中途失败回滚，落盘只在提交后触发一次
+  private batch<T>(fn: () => T): T {
+    this.db.run('BEGIN')
+    this.inBatch = true
+    let result: T
+    try {
+      result = fn()
+      this.db.run('COMMIT')
+    } catch (e) {
+      this.db.run('ROLLBACK')
+      throw e
+    } finally {
+      this.inBatch = false
+    }
+    this.persist()
+    return result
+  }
+
   private run(sql: string, params: SqlValue[] = []): void {
     this.db.run(sql, params)
-    this.persist()
+    if (!this.inBatch) this.persist()
   }
 
   private lastId(): number {
@@ -105,31 +125,33 @@ export class Repo {
   }
 
   createAttendance(seasonId: number, startTime: string, endTime: string, ignored: string[], before: UploadInput, after: UploadInput): AttendanceMeta {
-    const season = this.all('SELECT alliance_id FROM season WHERE id = ?', [seasonId])[0]
-    const allianceId = season.alliance_id as number
-    this.run('INSERT INTO attendance (season_id, start_time, end_time, ignored, created_at) VALUES (?, ?, ?, ?, ?)', [seasonId, startTime, endTime, JSON.stringify(ignored), this.now()])
-    const attendanceId = this.lastId()
-    const memberIds = new Map<string, number>()
-    for (const file of [before, after]) {
-      this.run('INSERT INTO upload (attendance_id, filename, file_time, raw_csv) VALUES (?, ?, ?, ?)', [attendanceId, file.filename, file.fileTime, file.rawCsv])
-      const uploadId = this.lastId()
-      for (const r of file.rows) {
-        const m = this.ensureMember(allianceId, r.name)
-        memberIds.set(r.name, m.id)
-        this.run(
-          'INSERT INTO member_snapshot (upload_id, member_id, name, alliance_rank, server_rank, contribution_week, merit_week, assist_week, donation_week, contribution_total, merit_total, assist_total, donation_total, power, region, faction) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [uploadId, m.id, r.name, r.allianceRank, r.serverRank, r.contributionWeek, r.meritWeek, r.assistWeek, r.donationWeek, r.contributionTotal, r.meritTotal, r.assistTotal, r.donationTotal, r.power, r.region, r.faction]
-        )
+    return this.batch(() => {
+      const season = this.all('SELECT alliance_id FROM season WHERE id = ?', [seasonId])[0]
+      const allianceId = season.alliance_id as number
+      this.run('INSERT INTO attendance (season_id, start_time, end_time, ignored, created_at) VALUES (?, ?, ?, ?, ?)', [seasonId, startTime, endTime, JSON.stringify(ignored), this.now()])
+      const attendanceId = this.lastId()
+      const memberIds = new Map<string, number>()
+      for (const file of [before, after]) {
+        this.run('INSERT INTO upload (attendance_id, filename, file_time, raw_csv) VALUES (?, ?, ?, ?)', [attendanceId, file.filename, file.fileTime, file.rawCsv])
+        const uploadId = this.lastId()
+        for (const r of file.rows) {
+          const m = this.ensureMember(allianceId, r.name)
+          memberIds.set(r.name, m.id)
+          this.run(
+            'INSERT INTO member_snapshot (upload_id, member_id, name, alliance_rank, server_rank, contribution_week, merit_week, assist_week, donation_week, contribution_total, merit_total, assist_total, donation_total, power, region, faction) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [uploadId, m.id, r.name, r.allianceRank, r.serverRank, r.contributionWeek, r.meritWeek, r.assistWeek, r.donationWeek, r.contributionTotal, r.meritTotal, r.assistTotal, r.donationTotal, r.power, r.region, r.faction]
+          )
+        }
       }
-    }
-    const afterNames = new Set(after.rows.map(r => r.name))
-    for (const r of before.rows) {
-      if (!afterNames.has(r.name)) this.run('UPDATE member SET status = ? WHERE id = ?', ['left', memberIds.get(r.name)!])
-    }
-    for (const r of after.rows) {
-      this.run('UPDATE member SET status = ? WHERE id = ?', ['active', memberIds.get(r.name)!])
-    }
-    return { id: attendanceId, seasonId, startTime, endTime, ignored, createdAt: this.now() }
+      const afterNames = new Set(after.rows.map(r => r.name))
+      for (const r of before.rows) {
+        if (!afterNames.has(r.name)) this.run('UPDATE member SET status = ? WHERE id = ?', ['left', memberIds.get(r.name)!])
+      }
+      for (const r of after.rows) {
+        this.run('UPDATE member SET status = ? WHERE id = ?', ['active', memberIds.get(r.name)!])
+      }
+      return { id: attendanceId, seasonId, startTime, endTime, ignored, createdAt: this.now() }
+    })
   }
 
   listAttendances(seasonId: number): AttendanceMeta[] {
@@ -173,9 +195,11 @@ export class Repo {
   }
 
   deleteAttendance(id: number): void {
-    this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT id FROM upload WHERE attendance_id = ?)', [id])
-    this.run('DELETE FROM upload WHERE attendance_id = ?', [id])
-    this.run('DELETE FROM attendance WHERE id = ?', [id])
+    this.batch(() => {
+      this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT id FROM upload WHERE attendance_id = ?)', [id])
+      this.run('DELETE FROM upload WHERE attendance_id = ?', [id])
+      this.run('DELETE FROM attendance WHERE id = ?', [id])
+    })
   }
 
   getLastIgnored(allianceId: number): string[] {
@@ -189,14 +213,16 @@ export class Repo {
   }
 
   mergeMembers(oldId: number, targetId: number): void {
-    if (oldId === targetId) throw new Error('不能合并到自身')
-    const old = this.all('SELECT alliance_id, status FROM member WHERE id = ?', [oldId])[0]
-    const target = this.all('SELECT alliance_id, status FROM member WHERE id = ?', [targetId])[0]
-    if (!old || !target) throw new Error('成员不存在')
-    if (old.alliance_id !== target.alliance_id) throw new Error('只能合并同一同盟的成员')
-    if (target.status === 'merged') throw new Error('目标成员已被合并，请沿合并链选择最终成员')
-    this.run('UPDATE member_snapshot SET member_id = ? WHERE member_id = ?', [targetId, oldId])
-    this.run('UPDATE member SET status = ?, merged_into_id = ? WHERE id = ?', ['merged', targetId, oldId])
+    this.batch(() => {
+      if (oldId === targetId) throw new Error('不能合并到自身')
+      const old = this.all('SELECT alliance_id, status FROM member WHERE id = ?', [oldId])[0]
+      const target = this.all('SELECT alliance_id, status FROM member WHERE id = ?', [targetId])[0]
+      if (!old || !target) throw new Error('成员不存在')
+      if (old.alliance_id !== target.alliance_id) throw new Error('只能合并同一同盟的成员')
+      if (target.status === 'merged') throw new Error('目标成员已被合并，请沿合并链选择最终成员')
+      this.run('UPDATE member_snapshot SET member_id = ? WHERE member_id = ?', [targetId, oldId])
+      this.run('UPDATE member SET status = ?, merged_into_id = ? WHERE id = ?', ['merged', targetId, oldId])
+    })
   }
 
   getRangeStats(seasonId: number, range: { start: string; end: string }): RangeStats {

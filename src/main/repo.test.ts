@@ -148,6 +148,22 @@ describe('改名合并', () => {
   })
 })
 
+describe('批量写入事务', () => {
+  it('createAttendance/deleteAttendance 各只触发一次 persist', async () => {
+    let calls = 0
+    const db = await openDb(wasm)
+    const repo = new Repo(db, () => { calls += 1 })
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    calls = 0
+    const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', [], sampleUpload(0), sampleUpload(1))
+    expect(calls).toBe(1)
+    calls = 0
+    repo.deleteAttendance(meta.id)
+    expect(calls).toBe(1)
+  })
+})
+
 describe('getRangeStats 赛季/阶段汇总', () => {
   it('整区间落入筛选；全盟与门阀出勤率为各次简单平均；成员跟人累计', async () => {
     const repo = await freshRepo()
