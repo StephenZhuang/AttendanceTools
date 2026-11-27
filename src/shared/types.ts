@@ -26,3 +26,48 @@ export interface MemberResult {
   delta: number | null
   status: AttendanceStatus
 }
+
+export interface FactionStats {
+  faction: string
+  eligible: number
+  attended: number
+  rate: number
+  avgDelta: number
+  absentees: string[]
+}
+
+export interface AttendanceStats {
+  eligible: number
+  attended: number
+  rate: number
+  factions: FactionStats[]
+  newcomers: string[]
+  leavers: string[]
+}
+
+export interface TimeRange {
+  start: string
+  end: string
+}
+
+export interface MemberStatRow {
+  memberId: number
+  name: string
+  faction: string
+  eligible: number
+  attended: number
+  rate: number
+}
+
+export interface FactionSeasonRow {
+  faction: string
+  rate: number
+  attendances: number
+}
+
+export interface RangeStats {
+  attendanceCount: number
+  allianceRate: number
+  members: MemberStatRow[]
+  factions: FactionSeasonRow[]
+}
