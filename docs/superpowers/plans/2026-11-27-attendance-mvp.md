@@ -2845,3 +2845,51 @@ git commit -m "docs: 收敛验收记录与数据模型回写"
 ```
 
 完成后按 superpowers:finishing-a-development-branch 流程与用户确认合回 develop。
+
+---
+
+## 验收记录（2026-11-27 收敛验收）
+
+### spec 逐条核对
+
+| spec 条目 | 实现位置 | 状态 |
+|---|---|---|
+| §3 多同盟/记忆/最新赛季 | use-app-state.ts（last_alliance_id 记忆、默认最新赛季、切换序号防竞态） | ✅ |
+| §3 归档只读 | ipc.ts guard + repo 归属断言 + 各页 isLatest（结果页忽略勾选归档禁用） | ✅ |
+| §4 上传/时间区间/手动兜底/重复提示 | upload-page.tsx（时间排序、手动兜底、重复 Modal、busy 防重） | ✅ |
+| §4 判定/新人/退盟/门阀归属 | core/attendance.ts（门阀取后表，退盟取前表） | ✅ |
+| §4 删除重传回滚 | repo.deleteAttendance 软删除（deleted=1），快照与原始留档保留 | ✅（e8d34c4 修复） |
+| §5 忽略门阀考勤级/记忆/输出排除 | result-page.tsx + aggregateAttendance + getLastIgnored（排除已删除） | ✅ |
+| §6 各口径 | core/stats.ts + repo.getRangeStats（简单平均、仅出勤者均增、跟人累计） | ✅ |
+| §7 节点/双模式筛选/整区间落入 | season-page.tsx + stats-page.tsx + inRange | ✅ |
+| §8 PNG/Excel 不含被忽略门阀 | export-view.tsx + export-excel.ts（成员明细按忽略过滤，e8d34c4 修复） | ✅ |
+| §9 建档/全字段/改名合并 | repo.ts + members-page.tsx（合并守卫、切同盟清空选择） | ✅ |
+| §10 备份/错误处理 | ipc.ts backupDatabase + csv.ts 明确报错 + 渲染层 Toast 兜底 | ✅ |
+| §11 单测覆盖 | core/*.test.ts + repo.test.ts + db.test.ts + export-excel.test.ts，53 通过 | ✅ |
+
+### 收敛缺口与处置（均经用户确认）
+
+1. 删除考勤连带删快照/原始 CSV（Critical）→ 用户选软删除：attendance.deleted 标记，启动迁移旧库；data-model.md 先行回写（4299cc8），代码 e8d34c4。
+2. Excel 成员明细含被忽略门阀（Important）→ 按 meta.ignored 过滤，IPC 传页面当前忽略名单（e8d34c4）。
+3. 归档赛季忽略勾选可本地修改（Important）→ CheckboxGroup disabled={!isLatest}（e8d34c4）。
+
+### 实现期授权偏离（非 spec 变更）
+
+- Semi DatePicker value 用 undefined 替代 null（严格 TS）；Select 用 filter 替代 showSearch（版本无此 prop）；Table sorter 参数可选化。
+- exportAttendanceExcel 增加 ignored 参数，与页面/PNG 口径一致。
+- 渲染层 IPC 统一 try/catch + Toast；selectAlliance/reload/query 序号防竞态；上传/创建赛季 busy 防重；切同盟/赛季清空残留状态。
+- PNG 默认文件名去冒号兼容 Windows。
+
+### 遗留观察（不阻塞，记录备查）
+
+- 单次考勤区间内恰好改名（前表旧名/后表新名）仍判退盟+新人；跨考勤改名由合并链正确跟随。spec 未定义区间内改名口径。
+- 节点 Select 以 time 为 value，同时刻两节点会选项冲突（极端边界）。
+- 结果页停留时切换全局赛季，seasonId 与所查看考勤错位（repo 断言兜底，仅 UX）。
+- smoke.test.ts 为脚手架遗留。
+
+### 验证与打包
+
+- typecheck / 53 单测 / electron-vite build 全部通过（后台非交互）。
+- macOS dmg：`dist/三战考勤工具-0.1.0-arm64.dmg`（含 e8d34c4 修复，2026-11-27 16:19 重打）。
+- Windows x64 nsis：`dist/三战考勤工具 Setup 0.1.0.exe`（archs=x64；首次默认 arm64 已重打纠正）。
+- Windows 功能未实机验证，须用户实机实测；macOS UI 全流程须用户按 Task 15 Step 5 清单实测。
