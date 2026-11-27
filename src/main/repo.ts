@@ -91,11 +91,24 @@ export class Repo {
       this.run('INSERT INTO node (season_id, name, time) VALUES (?, ?, ?)', [seasonId, name, time])
       return { id: this.lastId(), seasonId, name, time }
     }
+    this.assertNodeInSeason(seasonId, id)
     this.run('UPDATE node SET name = ?, time = ? WHERE id = ?', [name, time, id])
     return { id, seasonId, name, time }
   }
 
-  deleteNode(id: number): void {
+  // 写入按赛季归属校验，堵住用最新赛季 id 改归档数据的绕过
+  private assertNodeInSeason(seasonId: number, id: number): void {
+    const node = this.all('SELECT season_id FROM node WHERE id = ?', [id])[0]
+    if (!node || node.season_id !== seasonId) throw new Error('节点不属于当前赛季')
+  }
+
+  private assertAttendanceInSeason(seasonId: number, id: number): void {
+    const att = this.all('SELECT season_id FROM attendance WHERE id = ?', [id])[0]
+    if (!att || att.season_id !== seasonId) throw new Error('考勤不属于当前赛季')
+  }
+
+  deleteNode(seasonId: number, id: number): void {
+    this.assertNodeInSeason(seasonId, id)
     this.run('DELETE FROM node WHERE id = ?', [id])
   }
 
@@ -193,12 +206,14 @@ export class Repo {
     }
   }
 
-  updateIgnored(id: number, ignored: string[]): void {
+  updateIgnored(seasonId: number, id: number, ignored: string[]): void {
+    this.assertAttendanceInSeason(seasonId, id)
     this.run('UPDATE attendance SET ignored = ? WHERE id = ?', [JSON.stringify(ignored), id])
   }
 
-  deleteAttendance(id: number): void {
+  deleteAttendance(seasonId: number, id: number): void {
     this.batch(() => {
+      this.assertAttendanceInSeason(seasonId, id)
       this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT id FROM upload WHERE attendance_id = ?)', [id])
       this.run('DELETE FROM upload WHERE attendance_id = ?', [id])
       this.run('DELETE FROM attendance WHERE id = ?', [id])

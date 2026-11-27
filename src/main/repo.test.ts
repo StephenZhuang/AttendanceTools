@@ -56,7 +56,7 @@ describe('同盟/赛季/节点/设置', () => {
     expect(repo.listNodes(s.id).length).toBe(1)
     repo.saveNode(s.id, n.id, '一阶段结束（改）', '2026-02-02T00:00:00')
     expect(repo.listNodes(s.id)[0].name).toBe('一阶段结束（改）')
-    repo.deleteNode(n.id)
+    repo.deleteNode(s.id, n.id)
     expect(repo.listNodes(s.id).length).toBe(0)
   })
   it('设置读写', async () => {
@@ -111,7 +111,7 @@ describe('考勤存取与成员建档', () => {
     const a = repo.createAlliance('A')
     const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
     const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', [], sampleUpload(0), sampleUpload(1))
-    repo.deleteAttendance(meta.id)
+    repo.deleteAttendance(s.id, meta.id)
     expect(repo.listAttendances(s.id).length).toBe(0)
     expect(repo.listMembers(a.id).length).toBe(256)
     const m = repo.listMembers(a.id)[0]
@@ -124,7 +124,7 @@ describe('考勤存取与成员建档', () => {
     expect(repo.getLastIgnored(a.id)).toEqual([])
     const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', ['无门阀'], sampleUpload(0), sampleUpload(1))
     expect(repo.getLastIgnored(a.id)).toEqual(['无门阀'])
-    repo.updateIgnored(meta.id, ['桃'])
+    repo.updateIgnored(s.id, meta.id, ['桃'])
     expect(repo.getAttendanceDetail(meta.id).meta.ignored).toEqual(['桃'])
     expect(repo.getLastIgnored(a.id)).toEqual(['桃'])
   })
@@ -166,7 +166,7 @@ describe('批量写入事务', () => {
     const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', [], sampleUpload(0), sampleUpload(1))
     expect(calls).toBe(1)
     calls = 0
-    repo.deleteAttendance(meta.id)
+    repo.deleteAttendance(s.id, meta.id)
     expect(calls).toBe(1)
   })
 })
@@ -254,5 +254,25 @@ describe('数据完整性守卫', () => {
     expect(calls).toBe(0)
     expect(repo.listAttendances(s.id).length).toBe(0)
     expect(repo.listMembers(a.id).length).toBe(0)
+  })
+})
+
+describe('归档数据跨赛季写入守卫', () => {
+  it('用最新赛季 id 操作归档赛季的节点/考勤被拒绝', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s1 = repo.createSeason(a.id, 'S1', '2026-01-01T00:00:00')
+    const n = repo.saveNode(s1.id, null, '节点', '2026-02-01T00:00:00')
+    const meta = repo.createAttendance(s1.id, '2026-01-10T08:00:00', '2026-01-10T09:00:00', [],
+      syntheticUpload('2026-01-10T08:00:00', [makeRow('甲', 100, 'A')]),
+      syntheticUpload('2026-01-10T09:00:00', [makeRow('甲', 150, 'A')]))
+    const s2 = repo.createSeason(a.id, 'S2', '2026-06-01T00:00:00')
+    expect(() => repo.deleteNode(s2.id, n.id)).toThrow(/不属于当前赛季/)
+    expect(() => repo.saveNode(s2.id, n.id, '改', '2026-02-02T00:00:00')).toThrow(/不属于当前赛季/)
+    expect(() => repo.updateIgnored(s2.id, meta.id, ['A'])).toThrow(/不属于当前赛季/)
+    expect(() => repo.deleteAttendance(s2.id, meta.id)).toThrow(/不属于当前赛季/)
+    expect(repo.listNodes(s1.id).length).toBe(1)
+    expect(repo.listAttendances(s1.id).length).toBe(1)
+    expect(repo.getAttendanceDetail(meta.id).meta.ignored).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -35,7 +35,10 @@ async function bootstrap(): Promise<void> {
 }
 
 app.whenReady().then(() => {
-  bootstrap()
+  bootstrap().catch((e: unknown) => {
+    dialog.showErrorBox('启动失败', e instanceof Error ? e.message : String(e))
+    app.quit()
+  })
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
