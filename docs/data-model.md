@@ -57,7 +57,10 @@
 | start_time | TEXT NOT NULL | 较早文件时间 |
 | end_time | TEXT NOT NULL | 较晚文件时间 |
 | ignored | TEXT NOT NULL | 忽略门阀名单，JSON 数组字符串 |
+| deleted | INTEGER NOT NULL DEFAULT 0 | 软删除标记：1=已删除。统计、考勤历史、忽略名单记忆均排除；成员快照与原始 CSV 留档保留（spec §4.5/§10） |
 | created_at | TEXT NOT NULL | |
+
+既有库升级：启动时检测 attendance 无 deleted 列则 `ALTER TABLE attendance ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0`。
 
 ### upload 原始上传（每次考勤 2 行）
 | 列 | 类型 | 说明 |
@@ -105,3 +108,4 @@
 - 门阀平均增加战功 = 本次出勤成员增量平均（缺勤不计入）
 - 筛选归属：考勤整个区间 [start_time, end_time] 落入筛选范围才计入
 - 新建考勤默认忽略名单 = 该同盟最近一次考勤的忽略名单（派生，不另存）
+- 删除考勤为软删除（deleted=1）：统计由现算自动回滚，成员快照与原始 CSV 留档保留
