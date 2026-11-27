@@ -1,0 +1,69 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import iconv from 'iconv-lite'
+import { describe, expect, it } from 'vitest'
+import { HEADERS, decodeCsv, formatLocal, parseFileTime, parseMembers } from './csv'
+
+const samplesDir = fileURLToPath(new URL('../../samples', import.meta.url))
+const files = fs.readdirSync(samplesDir).filter(f => f.endsWith('.csv')).sort()
+const beforeBuf = new Uint8Array(fs.readFileSync(path.join(samplesDir, files[0])))
+const afterBuf = new Uint8Array(fs.readFileSync(path.join(samplesDir, files[1])))
+
+describe('decodeCsv', () => {
+  it('UTF-8 BOM 真实样例解码后不含 BOM', () => {
+    const text = decodeCsv(beforeBuf)
+    expect(text.startsWith('成员')).toBe(true)
+  })
+  it('GBK 编码兼容', () => {
+    const text = decodeCsv(beforeBuf)
+    const gbk = new Uint8Array(iconv.encode(text, 'gbk'))
+    expect(decodeCsv(gbk)).toBe(text)
+  })
+})
+
+describe('parseMembers', () => {
+  it('真实样例解析出 256 名成员、14 列全字段', () => {
+    const rows = parseMembers(decodeCsv(beforeBuf))
+    expect(rows.length).toBe(256)
+    const first = rows.find(r => r.name === '无极可达鸭')!
+    expect(first.meritTotal).toBe(6888017)
+    expect(first.faction).toBe('天柚无极')
+    expect(first.region).toBe('襄阳')
+    expect(first.power).toBe(45590)
+  })
+  it('表头不符时报错', () => {
+    const text = decodeCsv(beforeBuf).replace('战功总量', '战功总量X')
+    expect(() => parseMembers(text)).toThrow(/表头不符/)
+  })
+  it('空表报错', () => {
+    expect(() => parseMembers('')).toThrow(/为空/)
+  })
+  it('重复昵称报错', () => {
+    const text = decodeCsv(beforeBuf)
+    const lines = text.split('\n')
+    expect(() => parseMembers([lines[0], lines[1], lines[1]].join('\n'))).toThrow(/重复/)
+  })
+})
+
+describe('parseFileTime', () => {
+  it('从真实文件名解析时间', () => {
+    expect(parseFileTime(files[0])).toBe('2026-11-27T08:52:05')
+    expect(parseFileTime(files[1])).toBe('2026-11-27T09:07:58')
+  })
+  it('解析失败返回 null（手动兜底）', () => {
+    expect(parseFileTime('随便改的名字.csv')).toBeNull()
+  })
+})
+
+describe('formatLocal', () => {
+  it('Date 转本地朴素时间字符串', () => {
+    expect(formatLocal(new Date(2026, 10, 27, 8, 52, 5))).toBe('2026-11-27T08:52:05')
+  })
+})
+
+describe('HEADERS', () => {
+  it('与游戏导出 14 列一致', () => {
+    expect([...HEADERS]).toEqual(['成员', '同盟贡献排行', '本服贡献排行', '贡献本周', '战功本周', '助攻本周', '捐献本周', '贡献总量', '战功总量', '助攻总量', '捐献总量', '势力值', '所属势力', '门阀'])
+  })
+})
