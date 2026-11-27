@@ -168,7 +168,7 @@ export class Repo {
 
   getAttendanceDetail(id: number): AttendanceDetail {
     const meta = this.toMeta(this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE id = ?', [id])[0])
-    const uploads = this.all('SELECT id, file_time FROM upload WHERE attendance_id = ? ORDER BY file_time', [id])
+    const uploads = this.all('SELECT id, file_time FROM upload WHERE attendance_id = ? ORDER BY id', [id])
     const loadRows = (uploadId: number): { rows: MemberRow[]; ids: Record<string, number> } => {
       const snaps = this.all('SELECT * FROM member_snapshot WHERE upload_id = ?', [uploadId])
       const ids: Record<string, number> = {}
@@ -211,7 +211,7 @@ export class Repo {
   }
 
   getMemberSnapshots(memberId: number): SnapshotRow[] {
-    return this.all('SELECT ms.*, u.file_time FROM member_snapshot ms JOIN upload u ON ms.upload_id = u.id WHERE ms.member_id = ? ORDER BY u.file_time', [memberId])
+    return this.all('SELECT ms.*, u.file_time FROM member_snapshot ms JOIN upload u ON ms.upload_id = u.id WHERE ms.member_id = ? ORDER BY u.file_time, u.id', [memberId])
       .map(s => ({ ...this.snapshotToRow(s), id: s.id as number, uploadId: s.upload_id as number, memberId: s.member_id as number, fileTime: s.file_time as string }))
   }
 
@@ -223,6 +223,7 @@ export class Repo {
       if (!old || !target) throw new Error('成员不存在')
       if (old.alliance_id !== target.alliance_id) throw new Error('只能合并同一同盟的成员')
       if (target.status === 'merged') throw new Error('目标成员已被合并，请沿合并链选择最终成员')
+      if (old.status === 'merged') throw new Error('该成员已被合并，请对其最终成员操作')
       this.run('UPDATE member_snapshot SET member_id = ? WHERE member_id = ?', [targetId, oldId])
       this.run('UPDATE member SET status = ?, merged_into_id = ? WHERE id = ?', ['merged', targetId, oldId])
     })

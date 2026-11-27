@@ -209,3 +209,50 @@ describe('getRangeStats 赛季/阶段汇总', () => {
     expect(stats.factions.some(f => f.faction === 'B')).toBe(false)
   })
 })
+
+describe('数据完整性守卫', () => {
+  it('已合并成员不能再作为合并源', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('旧名', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('旧名', 150, 'A')]))
+    repo.createAttendance(s.id, '2026-11-28T08:00:00', '2026-11-28T09:00:00', [],
+      syntheticUpload('2026-11-28T08:00:00', [makeRow('新名', 150, 'A')]),
+      syntheticUpload('2026-11-28T09:00:00', [makeRow('新名', 200, 'A')]))
+    repo.createAttendance(s.id, '2026-11-29T08:00:00', '2026-11-29T09:00:00', [],
+      syntheticUpload('2026-11-29T08:00:00', [makeRow('第三', 200, 'A')]),
+      syntheticUpload('2026-11-29T09:00:00', [makeRow('第三', 250, 'A')]))
+    const old = repo.listMembers(a.id).find(m => m.name === '旧名')!
+    const target = repo.listMembers(a.id).find(m => m.name === '新名')!
+    const third = repo.listMembers(a.id).find(m => m.name === '第三')!
+    repo.mergeMembers(old.id, target.id)
+    expect(() => repo.mergeMembers(old.id, third.id)).toThrow(/已被合并/)
+  })
+  it('前后表按入库顺序判定，文件时间倒置不交换语义', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const meta = repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T10:00:00', [makeRow('甲', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('甲', 150, 'A')]))
+    const detail = repo.getAttendanceDetail(meta.id)
+    expect(detail.results.find(r => r.name === '甲')!.status).toBe('attended')
+  })
+  it('批量中途失败回滚且零落盘', async () => {
+    let calls = 0
+    const db = await openDb(wasm)
+    const repo = new Repo(db, () => { calls += 1 })
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    calls = 0
+    const bad = { ...makeRow('乙', 100, 'B'), faction: undefined as unknown as string }
+    expect(() => repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('甲', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [bad]))).toThrow()
+    expect(calls).toBe(0)
+    expect(repo.listAttendances(s.id).length).toBe(0)
+    expect(repo.listMembers(a.id).length).toBe(0)
+  })
+})
