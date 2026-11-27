@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
 import ResultPage from './pages/result-page'
+import StatsPage from './pages/stats-page'
 import UploadPage from './pages/upload-page'
 
 type PageKey = 'upload' | 'result' | 'stats' | 'members' | 'season'
@@ -69,7 +70,10 @@ export default function App(): JSX.Element {
         {page === 'result' && attendanceId !== null && state.seasonId !== null && (
           <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} />
         )}
-        {page === 'stats' && <div>统计页（Task 12）</div>}
+        {page === 'stats' && state.seasonId !== null && season && (
+          <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest}
+            onView={id => { setAttendanceId(id); setPage('result') }} />
+        )}
         {page === 'members' && <div>成员页（Task 13）</div>}
         {page === 'season' && <div>赛季页（Task 14）</div>}
       </Layout.Content>
