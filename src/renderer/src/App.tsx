@@ -2,6 +2,7 @@ import { Button, Empty, Input, Layout, Nav, Select, Space, Tag, Toast } from '@d
 import { useState } from 'react'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
+import ResultPage from './pages/result-page'
 import UploadPage from './pages/upload-page'
 
 type PageKey = 'upload' | 'result' | 'stats' | 'members' | 'season'
@@ -61,7 +62,9 @@ export default function App(): JSX.Element {
           <UploadPage seasonId={state.seasonId} allianceId={state.allianceId} isLatest={season?.isLatest ?? false}
             onCreated={id => { setAttendanceId(id); setPage('result') }} />
         )}
-        {page === 'result' && <div>结果页（Task 11）attendanceId={attendanceId}</div>}
+        {page === 'result' && attendanceId !== null && state.seasonId !== null && (
+          <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} />
+        )}
         {page === 'stats' && <div>统计页（Task 12）</div>}
         {page === 'members' && <div>成员页（Task 13）</div>}
         {page === 'season' && <div>赛季页（Task 14）</div>}
