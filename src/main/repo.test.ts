@@ -1,11 +1,29 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { decodeCsv, parseMembers } from '../core/csv'
+import type { MemberRow, UploadInput } from '../shared/types'
 import { openDb } from './db'
 import { Repo } from './repo'
 
 const require = createRequire(import.meta.url)
 const wasm = new Uint8Array(fs.readFileSync(require.resolve('sql.js/dist/sql-wasm.wasm')))
+
+const samplesDir = fileURLToPath(new URL('../../samples', import.meta.url))
+const sampleFiles = fs.readdirSync(samplesDir).filter(f => f.endsWith('.csv')).sort()
+function sampleUpload(idx: number): UploadInput {
+  const rawCsv = decodeCsv(new Uint8Array(fs.readFileSync(path.join(samplesDir, sampleFiles[idx]))))
+  const fileTime = idx === 0 ? '2026-11-27T08:52:05' : '2026-11-27T09:07:58'
+  return { filename: sampleFiles[idx], fileTime, rawCsv, rows: parseMembers(rawCsv) }
+}
+function makeRow(name: string, meritTotal: number, faction: string): MemberRow {
+  return { name, allianceRank: 0, serverRank: 0, contributionWeek: 0, meritWeek: 0, assistWeek: 0, donationWeek: 0, contributionTotal: 0, meritTotal, assistTotal: 0, donationTotal: 0, power: 0, region: '', faction }
+}
+function syntheticUpload(fileTime: string, rows: MemberRow[]): UploadInput {
+  return { filename: `synthetic-${fileTime}.csv`, fileTime, rawCsv: '', rows }
+}
 
 async function freshRepo(): Promise<Repo> {
   const db = await openDb(wasm)
@@ -46,5 +64,125 @@ describe('同盟/赛季/节点/设置', () => {
     expect(repo.getSetting('last_alliance_id')).toBeNull()
     repo.setSetting('last_alliance_id', '3')
     expect(repo.getSetting('last_alliance_id')).toBe('3')
+  })
+})
+
+describe('考勤存取与成员建档', () => {
+  it('真实样例入库：256 人建档，判定 121 出勤，快照全字段留档', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', [], sampleUpload(0), sampleUpload(1))
+    expect(repo.listMembers(a.id).length).toBe(256)
+    const detail = repo.getAttendanceDetail(meta.id)
+    expect(detail.results.filter(r => r.status === 'attended').length).toBe(121)
+    expect(Object.keys(detail.memberIds).length).toBe(256)
+    const first = repo.listMembers(a.id).find(m => m.name === '无极可达鸭')!
+    const snaps = repo.getMemberSnapshots(first.id)
+    expect(snaps.length).toBe(2)
+    expect(snaps[0].meritTotal).toBe(6888017)
+    expect(snaps[1].meritTotal).toBe(6898910)
+  })
+  it('新人自动建档不计本次；退盟标记 left；回归恢复 active', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const m1 = repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('甲', 100, 'A'), makeRow('丙', 50, 'C')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('甲', 150, 'A'), makeRow('乙', 999, 'B')]))
+    const d1 = repo.getAttendanceDetail(m1.id)
+    expect(d1.results.find(r => r.name === '乙')!.status).toBe('new')
+    expect(repo.listMembers(a.id).find(m => m.name === '丙')!.status).toBe('left')
+    expect(repo.listMembers(a.id).find(m => m.name === '乙')!.status).toBe('active')
+    repo.createAttendance(s.id, '2026-11-28T08:00:00', '2026-11-28T09:00:00', [],
+      syntheticUpload('2026-11-28T08:00:00', [makeRow('甲', 150, 'A'), makeRow('丙', 50, 'C')]),
+      syntheticUpload('2026-11-28T09:00:00', [makeRow('甲', 200, 'A'), makeRow('丙', 60, 'C')]))
+    expect(repo.listMembers(a.id).find(m => m.name === '丙')!.status).toBe('active')
+  })
+  it('删除考勤连带快照回滚，成员档案保留', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', [], sampleUpload(0), sampleUpload(1))
+    repo.deleteAttendance(meta.id)
+    expect(repo.listAttendances(s.id).length).toBe(0)
+    expect(repo.listMembers(a.id).length).toBe(256)
+    const m = repo.listMembers(a.id)[0]
+    expect(repo.getMemberSnapshots(m.id).length).toBe(0)
+  })
+  it('忽略名单更新与默认继承（取同盟最近一次考勤）', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    expect(repo.getLastIgnored(a.id)).toEqual([])
+    const meta = repo.createAttendance(s.id, '2026-11-27T08:52:05', '2026-11-27T09:07:58', ['无门阀'], sampleUpload(0), sampleUpload(1))
+    expect(repo.getLastIgnored(a.id)).toEqual(['无门阀'])
+    repo.updateIgnored(meta.id, ['桃'])
+    expect(repo.getAttendanceDetail(meta.id).meta.ignored).toEqual(['桃'])
+    expect(repo.getLastIgnored(a.id)).toEqual(['桃'])
+  })
+})
+
+describe('改名合并', () => {
+  it('合并后快照改挂目标，旧名解析到目标，历史跟人走', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('旧名', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('旧名', 150, 'A')]))
+    repo.createAttendance(s.id, '2026-11-28T08:00:00', '2026-11-28T09:00:00', [],
+      syntheticUpload('2026-11-28T08:00:00', [makeRow('新名', 150, 'A')]),
+      syntheticUpload('2026-11-28T09:00:00', [makeRow('新名', 200, 'A')]))
+    const old = repo.listMembers(a.id).find(m => m.name === '旧名')!
+    const target = repo.listMembers(a.id).find(m => m.name === '新名')!
+    repo.mergeMembers(old.id, target.id)
+    expect(repo.listMembers(a.id).find(m => m.id === old.id)!.status).toBe('merged')
+    expect(repo.getMemberSnapshots(target.id).length).toBe(4)
+    expect(repo.ensureMember(a.id, '旧名').id).toBe(target.id)
+    const stats = repo.getRangeStats(s.id, { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' })
+    const row = stats.members.find(m => m.memberId === target.id)!
+    expect(row.name).toBe('新名')
+    expect(row.eligible).toBe(2)
+    expect(row.attended).toBe(2)
+  })
+})
+
+describe('getRangeStats 赛季/阶段汇总', () => {
+  it('整区间落入筛选；全盟与门阀出勤率为各次简单平均；成员跟人累计', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    // 第一次：甲出勤、乙缺勤（A 门阀 1/2）
+    repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('甲', 100, 'A'), makeRow('乙', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('甲', 150, 'A'), makeRow('乙', 100, 'A')]))
+    // 第二次：甲缺勤、乙出勤（A 门阀 1/2）
+    repo.createAttendance(s.id, '2026-11-28T08:00:00', '2026-11-28T09:00:00', [],
+      syntheticUpload('2026-11-28T08:00:00', [makeRow('甲', 150, 'A'), makeRow('乙', 100, 'A')]),
+      syntheticUpload('2026-11-28T09:00:00', [makeRow('甲', 150, 'A'), makeRow('乙', 120, 'A')]))
+    // 范围外一次（整区间未落入）
+    repo.createAttendance(s.id, '2026-12-01T08:00:00', '2026-12-01T09:00:00', [],
+      syntheticUpload('2026-12-01T08:00:00', [makeRow('甲', 150, 'A')]),
+      syntheticUpload('2026-12-01T09:00:00', [makeRow('甲', 999, 'A')]))
+    const stats = repo.getRangeStats(s.id, { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' })
+    expect(stats.attendanceCount).toBe(2)
+    expect(stats.allianceRate).toBeCloseTo(0.5, 10)
+    expect(stats.factions.find(f => f.faction === 'A')!.rate).toBeCloseTo(0.5, 10)
+    expect(stats.factions.find(f => f.faction === 'A')!.attendances).toBe(2)
+    expect(stats.members.find(m => m.name === '甲')!.rate).toBeCloseTo(0.5, 10)
+    expect(stats.members.find(m => m.name === '乙')!.rate).toBeCloseTo(0.5, 10)
+  })
+  it('各次考勤按各自忽略名单计算', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', ['B'],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('甲', 100, 'A'), makeRow('乙', 100, 'B')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('甲', 150, 'A'), makeRow('乙', 100, 'B')]))
+    const stats = repo.getRangeStats(s.id, { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' })
+    expect(stats.allianceRate).toBe(1)
+    expect(stats.members.some(m => m.name === '乙')).toBe(false)
+    expect(stats.factions.some(f => f.faction === 'B')).toBe(false)
   })
 })

@@ -1,6 +1,8 @@
 import type { Database, SqlValue } from 'sql.js'
+import { computeAttendance } from '../core/attendance'
 import { formatLocal } from '../core/csv'
-import type { Alliance, NodeMarker, Season } from '../shared/types'
+import { aggregateAttendance, averageRate, inRange, memberRate } from '../core/stats'
+import type { Alliance, AttendanceDetail, AttendanceMeta, AttendanceStatus, Member, MemberRow, NodeMarker, RangeStats, Season, SnapshotRow, UploadInput } from '../shared/types'
 
 type Row = Record<string, SqlValue>
 
@@ -81,5 +83,156 @@ export class Repo {
 
   setSetting(key: string, value: string): void {
     this.run('INSERT INTO app_setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, value])
+  }
+
+  // 按昵称建档；命中已合并成员时沿链解析到目标（禁止自动猜测合并）
+  ensureMember(allianceId: number, name: string): Member {
+    const row = this.all('SELECT id, alliance_id, name, status, merged_into_id FROM member WHERE alliance_id = ? AND name = ?', [allianceId, name])[0]
+    if (row) {
+      let cur = row
+      while (cur.merged_into_id !== null) {
+        cur = this.all('SELECT id, alliance_id, name, status, merged_into_id FROM member WHERE id = ?', [cur.merged_into_id])[0]
+      }
+      return { id: cur.id as number, allianceId: cur.alliance_id as number, name: cur.name as string, status: cur.status as Member['status'], mergedIntoId: null }
+    }
+    this.run('INSERT INTO member (alliance_id, name, status, created_at) VALUES (?, ?, ?, ?)', [allianceId, name, 'active', this.now()])
+    return { id: this.lastId(), allianceId, name, status: 'active', mergedIntoId: null }
+  }
+
+  listMembers(allianceId: number): Member[] {
+    return this.all('SELECT id, alliance_id, name, status, merged_into_id FROM member WHERE alliance_id = ? ORDER BY id', [allianceId])
+      .map(r => ({ id: r.id as number, allianceId: r.alliance_id as number, name: r.name as string, status: r.status as Member['status'], mergedIntoId: (r.merged_into_id as number | null) ?? null }))
+  }
+
+  createAttendance(seasonId: number, startTime: string, endTime: string, ignored: string[], before: UploadInput, after: UploadInput): AttendanceMeta {
+    const season = this.all('SELECT alliance_id FROM season WHERE id = ?', [seasonId])[0]
+    const allianceId = season.alliance_id as number
+    this.run('INSERT INTO attendance (season_id, start_time, end_time, ignored, created_at) VALUES (?, ?, ?, ?, ?)', [seasonId, startTime, endTime, JSON.stringify(ignored), this.now()])
+    const attendanceId = this.lastId()
+    const memberIds = new Map<string, number>()
+    for (const file of [before, after]) {
+      this.run('INSERT INTO upload (attendance_id, filename, file_time, raw_csv) VALUES (?, ?, ?, ?)', [attendanceId, file.filename, file.fileTime, file.rawCsv])
+      const uploadId = this.lastId()
+      for (const r of file.rows) {
+        const m = this.ensureMember(allianceId, r.name)
+        memberIds.set(r.name, m.id)
+        this.run(
+          'INSERT INTO member_snapshot (upload_id, member_id, name, alliance_rank, server_rank, contribution_week, merit_week, assist_week, donation_week, contribution_total, merit_total, assist_total, donation_total, power, region, faction) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [uploadId, m.id, r.name, r.allianceRank, r.serverRank, r.contributionWeek, r.meritWeek, r.assistWeek, r.donationWeek, r.contributionTotal, r.meritTotal, r.assistTotal, r.donationTotal, r.power, r.region, r.faction]
+        )
+      }
+    }
+    const afterNames = new Set(after.rows.map(r => r.name))
+    for (const r of before.rows) {
+      if (!afterNames.has(r.name)) this.run('UPDATE member SET status = ? WHERE id = ?', ['left', memberIds.get(r.name)!])
+    }
+    for (const r of after.rows) {
+      this.run('UPDATE member SET status = ? WHERE id = ?', ['active', memberIds.get(r.name)!])
+    }
+    return { id: attendanceId, seasonId, startTime, endTime, ignored, createdAt: this.now() }
+  }
+
+  listAttendances(seasonId: number): AttendanceMeta[] {
+    return this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE season_id = ? ORDER BY start_time', [seasonId])
+      .map(r => this.toMeta(r))
+  }
+
+  private toMeta(r: Row): AttendanceMeta {
+    return { id: r.id as number, seasonId: r.season_id as number, startTime: r.start_time as string, endTime: r.end_time as string, ignored: JSON.parse(r.ignored as string) as string[], createdAt: r.created_at as string }
+  }
+
+  getAttendanceDetail(id: number): AttendanceDetail {
+    const meta = this.toMeta(this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE id = ?', [id])[0])
+    const uploads = this.all('SELECT id, file_time FROM upload WHERE attendance_id = ? ORDER BY file_time', [id])
+    const loadRows = (uploadId: number): { rows: MemberRow[]; ids: Record<string, number> } => {
+      const snaps = this.all('SELECT * FROM member_snapshot WHERE upload_id = ?', [uploadId])
+      const ids: Record<string, number> = {}
+      const rows = snaps.map(s => {
+        ids[s.name as string] = s.member_id as number
+        return this.snapshotToRow(s)
+      })
+      return { rows, ids }
+    }
+    const b = loadRows(uploads[0].id as number)
+    const a = loadRows(uploads[1].id as number)
+    return { meta, results: computeAttendance(b.rows, a.rows), memberIds: { ...b.ids, ...a.ids } }
+  }
+
+  private snapshotToRow(s: Row): MemberRow {
+    return {
+      name: s.name as string, allianceRank: s.alliance_rank as number, serverRank: s.server_rank as number,
+      contributionWeek: s.contribution_week as number, meritWeek: s.merit_week as number, assistWeek: s.assist_week as number,
+      donationWeek: s.donation_week as number, contributionTotal: s.contribution_total as number, meritTotal: s.merit_total as number,
+      assistTotal: s.assist_total as number, donationTotal: s.donation_total as number, power: s.power as number,
+      region: s.region as string, faction: s.faction as string
+    }
+  }
+
+  updateIgnored(id: number, ignored: string[]): void {
+    this.run('UPDATE attendance SET ignored = ? WHERE id = ?', [JSON.stringify(ignored), id])
+  }
+
+  deleteAttendance(id: number): void {
+    this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT id FROM upload WHERE attendance_id = ?)', [id])
+    this.run('DELETE FROM upload WHERE attendance_id = ?', [id])
+    this.run('DELETE FROM attendance WHERE id = ?', [id])
+  }
+
+  getLastIgnored(allianceId: number): string[] {
+    const row = this.all('SELECT a.ignored FROM attendance a JOIN season s ON a.season_id = s.id WHERE s.alliance_id = ? ORDER BY a.id DESC LIMIT 1', [allianceId])[0]
+    return row ? (JSON.parse(row.ignored as string) as string[]) : []
+  }
+
+  getMemberSnapshots(memberId: number): SnapshotRow[] {
+    return this.all('SELECT ms.*, u.file_time FROM member_snapshot ms JOIN upload u ON ms.upload_id = u.id WHERE ms.member_id = ? ORDER BY u.file_time', [memberId])
+      .map(s => ({ ...this.snapshotToRow(s), id: s.id as number, uploadId: s.upload_id as number, memberId: s.member_id as number, fileTime: s.file_time as string }))
+  }
+
+  mergeMembers(oldId: number, targetId: number): void {
+    if (oldId === targetId) throw new Error('不能合并到自身')
+    const old = this.all('SELECT alliance_id, status FROM member WHERE id = ?', [oldId])[0]
+    const target = this.all('SELECT alliance_id, status FROM member WHERE id = ?', [targetId])[0]
+    if (!old || !target) throw new Error('成员不存在')
+    if (old.alliance_id !== target.alliance_id) throw new Error('只能合并同一同盟的成员')
+    if (target.status === 'merged') throw new Error('目标成员已被合并，请沿合并链选择最终成员')
+    this.run('UPDATE member_snapshot SET member_id = ? WHERE member_id = ?', [targetId, oldId])
+    this.run('UPDATE member SET status = ?, merged_into_id = ? WHERE id = ?', ['merged', targetId, oldId])
+  }
+
+  getRangeStats(seasonId: number, range: { start: string; end: string }): RangeStats {
+    const atts = this.listAttendances(seasonId).filter(a => inRange(a, range))
+    const perAtt = atts.map(meta => {
+      const detail = this.getAttendanceDetail(meta.id)
+      return { meta, detail, stats: aggregateAttendance(detail.results, meta.ignored) }
+    })
+    const byMember = new Map<number, AttendanceStatus[]>()
+    const lastFaction = new Map<number, string>()
+    for (const p of perAtt) {
+      const ign = new Set(p.meta.ignored)
+      for (const r of p.detail.results) {
+        if (ign.has(r.faction) || (r.status !== 'attended' && r.status !== 'absent')) continue
+        const mid = p.detail.memberIds[r.name]
+        if (mid === undefined) continue
+        const list = byMember.get(mid) ?? []
+        list.push(r.status)
+        byMember.set(mid, list)
+        lastFaction.set(mid, r.faction)
+      }
+    }
+    const members = [...byMember.entries()].map(([mid, statuses]) => {
+      const m = this.all('SELECT name FROM member WHERE id = ?', [mid])[0]
+      return { memberId: mid, name: m.name as string, faction: lastFaction.get(mid) ?? '', ...memberRate(statuses) }
+    })
+    const factionRates = new Map<string, number[]>()
+    for (const p of perAtt) {
+      for (const f of p.stats.factions) {
+        if (f.eligible === 0) continue
+        const list = factionRates.get(f.faction) ?? []
+        list.push(f.rate)
+        factionRates.set(f.faction, list)
+      }
+    }
+    const factions = [...factionRates.entries()].map(([faction, rates]) => ({ faction, rate: averageRate(rates), attendances: rates.length }))
+    return { attendanceCount: atts.length, allianceRate: averageRate(perAtt.map(p => p.stats.rate)), members, factions }
   }
 }
