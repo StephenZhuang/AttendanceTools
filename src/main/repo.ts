@@ -63,7 +63,7 @@ export class Repo {
     return this.all(`SELECT a.id, a.name,
       (SELECT COUNT(*) FROM season WHERE alliance_id = a.id) AS season_count,
       (SELECT COUNT(*) FROM member WHERE alliance_id = a.id AND status != 'merged') AS member_count,
-      (SELECT COUNT(*) FROM attendance t JOIN season s ON t.season_id = s.id WHERE s.alliance_id = a.id AND t.deleted = 0) AS attendance_count
+      (SELECT COUNT(DISTINCT COALESCE(t.merge_group_id, t.id)) FROM attendance t JOIN season s ON t.season_id = s.id WHERE s.alliance_id = a.id AND t.deleted = 0) AS attendance_count
       FROM alliance a ORDER BY a.id`)
       .map(r => ({
         id: r.id as number, name: r.name as string,
@@ -102,7 +102,7 @@ export class Repo {
 
   listSeasons(allianceId: number): Season[] {
     const rows = this.all(`SELECT s.id, s.alliance_id, s.name, s.start_time,
-      (SELECT COUNT(*) FROM attendance WHERE season_id = s.id AND deleted = 0) AS attendance_count
+      (SELECT COUNT(DISTINCT COALESCE(merge_group_id, id)) FROM attendance WHERE season_id = s.id AND deleted = 0) AS attendance_count
       FROM season s WHERE s.alliance_id = ? ORDER BY s.id`, [allianceId])
     const maxId = rows.length ? Math.max(...rows.map(r => r.id as number)) : -1
     return rows.map(r => ({
@@ -218,21 +218,34 @@ export class Repo {
       for (const r of after.rows) {
         this.run('UPDATE member SET status = ? WHERE id = ?', ['active', memberIds.get(r.name)!])
       }
-      return { id: attendanceId, seasonId, startTime, endTime, ignored, createdAt: this.now() }
+      return { id: attendanceId, seasonId, startTime, endTime, ignored, createdAt: this.now(), mergeGroupId: null, mergeCount: 1 }
     })
   }
 
   listAttendances(seasonId: number): AttendanceMeta[] {
-    return this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE season_id = ? AND deleted = 0 ORDER BY start_time', [seasonId])
-      .map(r => this.toMeta(r))
+    const rows = this.all('SELECT id, season_id, start_time, end_time, ignored, merge_group_id, created_at FROM attendance WHERE season_id = ? AND deleted = 0 ORDER BY start_time, id', [seasonId])
+    const counts = new Map<number, number>()
+    for (const r of rows) {
+      const key = (r.merge_group_id as number | null) ?? (r.id as number)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return rows.map(r => {
+      const gid = (r.merge_group_id as number | null) ?? null
+      return this.toMeta(r, counts.get(gid ?? (r.id as number)) ?? 1)
+    })
   }
 
-  private toMeta(r: Row): AttendanceMeta {
-    return { id: r.id as number, seasonId: r.season_id as number, startTime: r.start_time as string, endTime: r.end_time as string, ignored: JSON.parse(r.ignored as string) as string[], createdAt: r.created_at as string }
+  private toMeta(r: Row, mergeCount: number): AttendanceMeta {
+    return {
+      id: r.id as number, seasonId: r.season_id as number,
+      startTime: r.start_time as string, endTime: r.end_time as string,
+      ignored: JSON.parse(r.ignored as string) as string[], createdAt: r.created_at as string,
+      mergeGroupId: (r.merge_group_id as number | null) ?? null, mergeCount
+    }
   }
 
   getAttendanceDetail(id: number): AttendanceDetail {
-    const meta = this.toMeta(this.all('SELECT id, season_id, start_time, end_time, ignored, created_at FROM attendance WHERE id = ?', [id])[0])
+    const meta = this.toMeta(this.all('SELECT id, season_id, start_time, end_time, ignored, merge_group_id, created_at FROM attendance WHERE id = ?', [id])[0], 1)
     const uploads = this.all('SELECT id, file_time FROM upload WHERE attendance_id = ? ORDER BY id', [id])
     const loadRows = (uploadId: number): { rows: MemberRow[]; ids: Record<string, number> } => {
       const snaps = this.all('SELECT * FROM member_snapshot WHERE upload_id = ?', [uploadId])
@@ -267,6 +280,15 @@ export class Repo {
     this.assertAttendanceInSeason(seasonId, id)
     // 软删除：快照与原始 CSV 留档保留，数据跟人走
     this.run('UPDATE attendance SET deleted = 1 WHERE id = ?', [id])
+  }
+
+  // 合并/解除合并写操作在后续任务实现，本任务先占位以满足 Api 类型契约
+  mergeAttendances(_seasonId: number, _ids: number[]): void {
+    throw new Error('合并考勤尚未实现')
+  }
+
+  unmergeAttendance(_seasonId: number, _id: number): void {
+    throw new Error('解除合并尚未实现')
   }
 
   getLastIgnored(allianceId: number): string[] {
@@ -315,7 +337,7 @@ export class Repo {
         if (prev === undefined || priority.indexOf(st) < priority.indexOf(prev)) byMember.set(mid, st)
       }
       for (const id of memberIds) {
-        histories[id].push({ attendanceId: meta.id, startTime: meta.startTime, endTime: meta.endTime, status: byMember.get(id) ?? 'none' })
+        histories[id].push({ attendanceId: meta.id, startTime: meta.startTime, endTime: meta.endTime, status: byMember.get(id) ?? 'none', mergeCount: meta.mergeCount })
       }
     }
     return histories

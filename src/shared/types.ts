@@ -25,6 +25,7 @@ export interface MemberHistoryEntry {
   startTime: string
   endTime: string
   status: MemberAttendanceStatus
+  mergeCount: number
 }
 
 export interface MemberResult {
@@ -85,7 +86,7 @@ export interface Alliance { id: number; name: string; seasonCount: number; membe
 export interface Season { id: number; allianceId: number; name: string; startTime: string; isLatest: boolean; attendanceCount: number }
 export interface NodeMarker { id: number; seasonId: number; name: string; time: string }
 export interface Member { id: number; allianceId: number; name: string; status: 'active' | 'left' | 'merged'; mergedIntoId: number | null }
-export interface AttendanceMeta { id: number; seasonId: number; startTime: string; endTime: string; ignored: string[]; createdAt: string }
+export interface AttendanceMeta { id: number; seasonId: number; startTime: string; endTime: string; ignored: string[]; createdAt: string; mergeGroupId: number | null; mergeCount: number }
 export interface AttendanceDetail { meta: AttendanceMeta; results: MemberResult[]; memberIds: Record<string, number> }
 export interface SnapshotRow extends MemberRow { id: number; uploadId: number; memberId: number; fileTime: string }
 export interface UploadInput { filename: string; fileTime: string; rawCsv: string; rows: MemberRow[] }
@@ -115,9 +116,11 @@ export interface Api {
   previewAttendance(a: { name: string; buf: Uint8Array }, b: { name: string; buf: Uint8Array }): PreviewResult
   createAttendance(seasonId: number, startTime: string, endTime: string, ignored: string[], before: UploadInput, after: UploadInput): AttendanceMeta
   listAttendances(seasonId: number): AttendanceMeta[]
-  getAttendanceDetail(id: number): AttendanceDetail
+  getAttendanceDetail(id: number, raw?: boolean): AttendanceDetail
   updateIgnored(seasonId: number, id: number, ignored: string[]): void
   deleteAttendance(seasonId: number, id: number): void
+  mergeAttendances(seasonId: number, ids: number[]): void
+  unmergeAttendance(seasonId: number, id: number): void
   getLastIgnored(allianceId: number): string[]
   listMembers(allianceId: number): Member[]
   getMemberSnapshots(memberId: number): SnapshotRow[]

@@ -15,7 +15,8 @@ describe('buildAttendanceWorkbook', () => {
   const meta: AttendanceMeta = {
     id: 1, seasonId: 1,
     startTime: '2026-11-20 20:00', endTime: '2026-11-21 20:00',
-    ignored: ['门阀X'], createdAt: '2026-11-21 21:00'
+    ignored: ['门阀X'], createdAt: '2026-11-21 21:00',
+    mergeGroupId: null, mergeCount: 1
   }
   const stats: AttendanceStats = {
     eligible: 2, attended: 1, rate: 0.5,

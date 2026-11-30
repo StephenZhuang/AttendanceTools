@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   end_time TEXT NOT NULL,
   ignored TEXT NOT NULL DEFAULT '[]',
   deleted INTEGER NOT NULL DEFAULT 0,
+  merge_group_id INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS upload (
@@ -74,10 +75,11 @@ export async function openDb(wasmBinary: Uint8Array, existing?: Uint8Array): Pro
   const SQL = await initSqlJs({ wasmBinary: wasmBinary as unknown as ArrayBuffer })
   const db = existing ? new SQL.Database(existing) : new SQL.Database()
   db.run(SCHEMA)
-  // 既有库迁移：旧版 attendance 无 deleted 列，启动时补齐（软删除标记）
+  // 既有库迁移：旧版 attendance 缺 deleted（软删除标记）/ merge_group_id（考勤合并组），启动时补齐
   const cols = db.exec('PRAGMA table_info(attendance)')
-  const hasDeleted = cols[0]?.values.some(r => r[1] === 'deleted') ?? false
-  if (!hasDeleted) db.run('ALTER TABLE attendance ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0')
+  const hasColumn = (name: string): boolean => cols[0]?.values.some(r => r[1] === name) ?? false
+  if (!hasColumn('deleted')) db.run('ALTER TABLE attendance ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0')
+  if (!hasColumn('merge_group_id')) db.run('ALTER TABLE attendance ADD COLUMN merge_group_id INTEGER')
   // sql.js 默认关闭外键约束，须每次连接（含加载既有库）后开启
   db.run('PRAGMA foreign_keys = ON')
   return db

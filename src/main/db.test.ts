@@ -9,10 +9,10 @@ const require = createRequire(import.meta.url)
 const wasm = new Uint8Array(fs.readFileSync(require.resolve('sql.js/dist/sql-wasm.wasm')))
 
 describe('既有库启动迁移', () => {
-  it('旧版 attendance 表自动补 deleted 列（默认 0），既有行可正常查询', async () => {
+  it('旧版 attendance 表自动补 deleted 与 merge_group_id 列，既有行可正常查询', async () => {
     const SQL = await initSqlJs({ wasmBinary: wasm as unknown as ArrayBuffer })
     const old = new SQL.Database()
-    // 旧 schema：attendance 无 deleted 列
+    // 旧 schema：attendance 无 deleted / merge_group_id 列
     old.run(`
 CREATE TABLE alliance (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
 CREATE TABLE season (id INTEGER PRIMARY KEY AUTOINCREMENT, alliance_id INTEGER NOT NULL REFERENCES alliance(id), name TEXT NOT NULL, start_time TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -29,10 +29,13 @@ INSERT INTO attendance (season_id, start_time, end_time, ignored, created_at) VA
     const deletedCol = cols.find(r => r[1] === 'deleted')
     expect(deletedCol).toBeDefined()
     expect(String(deletedCol![4])).toBe('0')
-    expect(db.exec('SELECT deleted FROM attendance')[0].values[0][0]).toBe(0)
+    expect(cols.find(r => r[1] === 'merge_group_id')).toBeDefined()
+    expect(db.exec('SELECT deleted, merge_group_id FROM attendance')[0].values[0]).toEqual([0, null])
 
     const repo = new Repo(db, () => {})
     expect(repo.listAttendances(1).length).toBe(1)
+    expect(repo.listAttendances(1)[0].mergeGroupId).toBeNull()
+    expect(repo.listAttendances(1)[0].mergeCount).toBe(1)
     expect(repo.getLastIgnored(1)).toEqual([])
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MemberHistoryEntry } from '../../../shared/types'
 import { HISTORY_STATUS_LABEL, historySummary } from './member-history'
 
-const entry = (status: MemberHistoryEntry['status']): MemberHistoryEntry => ({ attendanceId: 0, startTime: '', endTime: '', status })
+const entry = (status: MemberHistoryEntry['status']): MemberHistoryEntry => ({ attendanceId: 0, startTime: '', endTime: '', status, mergeCount: 1 })
 
 describe('historySummary', () => {
   it('仅出勤/缺勤计入应参与', () => {
