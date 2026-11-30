@@ -85,11 +85,11 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
       </Panel>
       <div className="charts-grid">
         <Panel delay={90}>
-          <PanelTitle icon={<IconHistogram />}>门阀出勤率排名</PanelTitle>
+          <PanelTitle icon={<IconHistogram />}>门阀出勤率</PanelTitle>
           <RankRows rows={buildRateRows(stats.factions)} />
         </Panel>
         <Panel delay={120}>
-          <PanelTitle icon={<IconStar />} tint="cyan">门阀新增战功排名</PanelTitle>
+          <PanelTitle icon={<IconStar />} tint="cyan">门阀新增战功</PanelTitle>
           <RankRows rows={buildMeritRows(stats.factions)} />
         </Panel>
       </div>

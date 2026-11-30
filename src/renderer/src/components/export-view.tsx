@@ -61,11 +61,11 @@ export default function ExportView({ model }: { model: ExportModel }): JSX.Eleme
       />
       <div className="export-charts">
         <div className="export-panel">
-          <div className="export-panel-title">门阀出勤率排名</div>
+          <div className="export-panel-title">门阀出勤率</div>
           <RankRows rows={buildRateRows(stats.factions)} />
         </div>
         <div className="export-panel">
-          <div className="export-panel-title">门阀新增战功排名</div>
+          <div className="export-panel-title">门阀新增战功</div>
           <RankRows rows={buildMeritRows(stats.factions)} />
         </div>
       </div>
