@@ -21,6 +21,7 @@ mac:
       arch: universal
   category: public.app-category.utilities
   notarize: true
+  forceCodeSigning: true
 win:
   target: nsis
 nsis:
