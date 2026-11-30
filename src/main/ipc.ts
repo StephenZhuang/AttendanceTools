@@ -6,8 +6,9 @@ import { aggregateAttendance } from '../core/stats'
 import type { Api } from '../shared/types'
 import { buildAttendanceWorkbook, buildRangeWorkbook } from './export-excel'
 import type { Repo } from './repo'
+import type { UpdateService } from './update'
 
-export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: () => BrowserWindow | null }): void {
+export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: () => BrowserWindow | null; update: UpdateService }): void {
   // 归档赛季只读守卫（spec §3）
   const guard = (seasonId: number): void => {
     if (!repo.isLatestSeason(seasonId)) throw new Error('归档赛季只读，不可修改')
@@ -98,7 +99,10 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
         : path.join(app.getAppPath(), 'docs', '用户使用手册.html')
       const err = await shell.openPath(file)
       if (err) throw new Error(err)
-    }
+    },
+    getUpdateStatus: () => deps.update.getStatus(),
+    checkForUpdates: () => deps.update.check(),
+    installUpdate: () => deps.update.install()
   }
   for (const [name, fn] of Object.entries(handlers)) {
     ipcMain.handle(`api:${name}`, (_event, ...args: unknown[]) => (fn as (...a: unknown[]) => unknown)(...args))

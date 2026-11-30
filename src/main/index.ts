@@ -5,6 +5,7 @@ import path from 'node:path'
 import { openDb } from './db'
 import { registerIpc } from './ipc'
 import { Repo } from './repo'
+import { UpdateService } from './update'
 
 const req = createRequire(__filename)
 
@@ -30,8 +31,10 @@ async function bootstrap(): Promise<void> {
   const existing = fs.existsSync(dbPath) ? new Uint8Array(fs.readFileSync(dbPath)) : undefined
   const db = await openDb(wasm, existing)
   const repo = new Repo(db, () => fs.writeFileSync(dbPath, Buffer.from(db.export())))
-  registerIpc(repo, { dbBytes: () => db.export(), win: () => mainWindow })
+  const update = new UpdateService(status => mainWindow?.webContents.send('update:status', status))
+  registerIpc(repo, { dbBytes: () => db.export(), win: () => mainWindow, update })
   createWindow()
+  update.start()
 }
 
 app.whenReady().then(() => {

@@ -150,4 +150,7 @@ export interface Api {
   exportRangeExcel(seasonId: number, range: TimeRange, label: string): Promise<string | null>
   backupDatabase(): Promise<string | null>
   openUserManual(): Promise<void>
+  getUpdateStatus(): UpdateStatus
+  checkForUpdates(): void
+  installUpdate(): void
 }

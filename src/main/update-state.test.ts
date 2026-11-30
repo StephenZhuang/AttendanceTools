@@ -40,4 +40,17 @@ describe('update-state', () => {
     expect(e).toEqual({ state: 'error', currentVersion: '1.2.3' })
     expect(applyUpdateEvent(e, { type: 'checking' })).toEqual({ state: 'checking', currentVersion: '1.2.3' })
   })
+
+  it('progress 非有限数值按 0 处理', () => {
+    let s: UpdateStatus = initialUpdateStatus('1.2.3')
+    s = applyUpdateEvent(s, { type: 'available', newVersion: '1.3.0' })
+    expect(applyUpdateEvent(s, { type: 'progress', percent: Number.NaN })).toEqual({ state: 'downloading', currentVersion: '1.2.3', newVersion: '1.3.0', percent: 0 })
+  })
+
+  it('progress 取整后与当前百分比相同则返回原状态', () => {
+    let s: UpdateStatus = initialUpdateStatus('1.2.3')
+    s = applyUpdateEvent(s, { type: 'available', newVersion: '1.3.0' })
+    const atTen = applyUpdateEvent(s, { type: 'progress', percent: 10 })
+    expect(applyUpdateEvent(atTen, { type: 'progress', percent: 10.4 })).toBe(atTen)
+  })
 })

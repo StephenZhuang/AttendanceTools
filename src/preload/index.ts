@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import type { Api } from '../shared/types'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { Api, UpdateStatus } from '../shared/types'
 
 type AsyncApi = { [K in keyof Api]: (...args: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> }
 
@@ -9,11 +9,19 @@ const METHODS: (keyof Api)[] = [
   'previewAttendance', 'createAttendance', 'listAttendances', 'getAttendanceDetail',
   'updateIgnored', 'deleteAttendance', 'mergeAttendances', 'unmergeAttendance', 'getLastIgnored',
   'listMembers', 'getMemberSnapshots', 'mergeMembers', 'getSeasonMemberHistories', 'getRangeStats',
-  'copyPng', 'copyText', 'exportAttendanceExcel', 'exportRangeExcel', 'backupDatabase', 'openUserManual'
+  'copyPng', 'copyText', 'exportAttendanceExcel', 'exportRangeExcel', 'backupDatabase', 'openUserManual',
+  'getUpdateStatus', 'checkForUpdates', 'installUpdate'
 ]
 
 const api = Object.fromEntries(
   METHODS.map(m => [m, (...args: unknown[]) => ipcRenderer.invoke(`api:${m}`, ...args)])
 ) as AsyncApi
 
-contextBridge.exposeInMainWorld('api', api)
+contextBridge.exposeInMainWorld('api', {
+  ...api,
+  onUpdateStatus: (cb: (status: UpdateStatus) => void) => {
+    const listener = (_e: IpcRendererEvent, status: UpdateStatus): void => cb(status)
+    ipcRenderer.on('update:status', listener)
+    return () => { ipcRenderer.removeListener('update:status', listener) }
+  }
+})
