@@ -543,6 +543,7 @@ body {
 }
 
 .absentee-card {
+  position: relative;
   border: 1px solid #e9edf5;
   border-radius: 14px;
   overflow: hidden;
@@ -584,13 +585,28 @@ body {
   padding: 10px 14px;
 }
 
-.name-chips span {
+.name-chips > span {
   font-size: 12px;
   color: #3c465c;
   background: #f2f5fa;
   border-radius: 9999px;
   padding: 2px 10px;
   white-space: nowrap;
+}
+
+.name-chips .absentee-copy {
+  align-self: center;
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #8a93a8;
+}
+
+.absentee-card.has-spare .absentee-copy {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
 }
 
 .result-toolbar {

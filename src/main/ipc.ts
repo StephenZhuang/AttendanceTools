@@ -60,6 +60,9 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
     copyPng: dataUrl => {
       clipboard.writeImage(nativeImage.createFromDataURL(dataUrl))
     },
+    copyText: text => {
+      clipboard.writeText(text)
+    },
     exportAttendanceExcel: async (id, ignored) => {
       const detail = repo.getAttendanceDetail(id)
       const stats = aggregateAttendance(detail.results, ignored)

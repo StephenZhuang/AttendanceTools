@@ -70,7 +70,7 @@ export default function ExportView({ model }: { model: ExportModel }): JSX.Eleme
         </div>
       </div>
       <div className="export-absentees">
-        {groups.map(f => <AbsenteeCard key={f.faction} faction={f} />)}
+        {groups.map(f => <AbsenteeCard key={f.faction} faction={f} copyable={false} />)}
       </div>
       {(stats.newcomers.length > 0 || stats.leavers.length > 0) && (
         <div className="export-footnote">
