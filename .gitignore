@@ -10,3 +10,6 @@ coverage/
 # Qoder 工具输出
 .qoder/better-harness/
 .qoder/repowiki/
+
+# 可视化草图（brainstorm 会话产物）
+.superpowers/
