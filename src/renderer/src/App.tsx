@@ -1,16 +1,17 @@
-import { IconCalendar, IconCalendarClock, IconClose, IconHistogram, IconSave, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
+import { IconCalendar, IconCalendarClock, IconClose, IconHistogram, IconSave, IconSetting, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
 import { Button, DatePicker, Empty, Input, Layout, Modal, Nav, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui'
 import { useState } from 'react'
 import { formatLocal } from '../../core/csv'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
+import ManagePage from './pages/manage-page'
 import MembersPage from './pages/members-page'
 import ResultPage from './pages/result-page'
 import SeasonPage from './pages/season-page'
 import StatsPage from './pages/stats-page'
 import UploadPage from './pages/upload-page'
 
-type PageKey = 'upload' | 'result' | 'stats' | 'members' | 'season'
+type PageKey = 'upload' | 'result' | 'stats' | 'members' | 'season' | 'manage'
 
 const CREATE_ALLIANCE = '__create_alliance__'
 const ENTER_SEASON = '__enter_season__'
@@ -124,7 +125,8 @@ export default function App(): JSX.Element {
             { itemKey: 'upload', text: '考勤', icon: <IconUpload /> },
             { itemKey: 'stats', text: '统计', icon: <IconHistogram /> },
             { itemKey: 'members', text: '成员', icon: <IconUserGroup /> },
-            { itemKey: 'season', text: '赛季', icon: <IconCalendar /> }
+            { itemKey: 'season', text: '赛季', icon: <IconCalendar /> },
+            { itemKey: 'manage', text: '管理', icon: <IconSetting /> }
           ]} />
         {page === 'result' && (
           <Button className="result-close" theme="borderless" icon={<IconClose size="large" />} title="关闭"
@@ -148,6 +150,13 @@ export default function App(): JSX.Element {
         {page === 'members' && <MembersPage allianceId={state.allianceId} seasonId={state.seasonId} seasonName={season?.name ?? ''} />}
         {page === 'season' && (
           <SeasonPage seasonId={state.seasonId} seasonStartTime={season?.startTime ?? null} isLatest={season?.isLatest ?? false} />
+        )}
+        {page === 'manage' && state.allianceId !== null && (
+          <ManagePage alliances={state.alliances} allianceId={state.allianceId}
+            seasons={state.seasons} seasonId={state.seasonId}
+            onAlliancesChanged={state.refreshAlliances}
+            onSeasonsChanged={() => state.refreshSeasons({ selectLatest: false })}
+            onDeleted={() => { setAttendanceId(null); setPage(p => p === 'result' ? 'upload' : p) }} />
         )}
       </Layout.Content>
       <Modal title="创建同盟" visible={allianceModal} okText="创建" maskClosable={false}
