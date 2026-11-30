@@ -508,7 +508,6 @@ body {
 .rank-track.ok i { background: linear-gradient(90deg, #22c55e, #4ade80); }
 .rank-track.mid i { background: linear-gradient(90deg, #3d6bff, #00b8d9); }
 .rank-track.low i { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-.rank-track.merit i { background: linear-gradient(90deg, #3d6bff, #00b8d9); }
 
 .rank-val {
   min-width: 56px;

@@ -1,14 +1,13 @@
 import type { FactionStats } from '../../../shared/types'
 
 export type RateTone = 'ok' | 'mid' | 'low'
-export type RankTone = RateTone | 'merit'
 
 export interface RankRow {
   label: string
   ratio: number
   valueText: string
   countText?: string
-  tone: RankTone
+  tone: RateTone
 }
 
 export const pct = (r: number): string => `${(r * 100).toFixed(1)}%`
@@ -30,17 +29,20 @@ export function buildRateRows(factions: FactionStats[]): RankRow[] {
     }))
 }
 
-// spec §4/§6：新增战功排名按平均增加战功（出勤成员增量均值）降序
+// spec §4/§6：新增战功排名按平均增加战功（出勤成员增量均值）降序；档位按占最高门阀的百分比分档
 export function buildMeritRows(factions: FactionStats[]): RankRow[] {
   const max = Math.max(0, ...factions.map(f => f.avgDelta)) || 1
   return [...factions]
     .sort((a, b) => b.avgDelta - a.avgDelta || a.faction.localeCompare(b.faction))
-    .map(f => ({
-      label: f.faction,
-      ratio: f.avgDelta / max,
-      valueText: Math.round(f.avgDelta).toLocaleString('zh-CN'),
-      tone: 'merit'
-    }))
+    .map(f => {
+      const ratio = f.avgDelta / max
+      return {
+        label: f.faction,
+        ratio,
+        valueText: Math.round(f.avgDelta).toLocaleString('zh-CN'),
+        tone: rateTone(ratio)
+      }
+    })
 }
 
 // spec §4：缺勤名单按门阀分组，缺勤人数多者在前，同值按出勤率升序
