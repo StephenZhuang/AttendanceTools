@@ -563,6 +563,8 @@ git add src/renderer/src/pages/manage-page.tsx src/renderer/src/App.tsx
 git commit -m "feat: 新增管理页——同盟/赛季改名与输入名称确认删除"
 ```
 
+> 执行备注（评审追加，已落地于 `d4baf94`）：赛季删除分支同时 `await onAlliancesChanged()` 刷新同盟表的赛季数与考勤次数；管理页挂载时刷新同盟/赛季两份列表（上传考勤、统计页删考勤、成员合并、建赛季等流程不顺带刷新这两份数据，避免删除确认弹窗里的计数过期）；改名/删除两个 Modal 增加 `busy` 防护（`confirmLoading` + OK 按钮 disabled），防止重复提交破坏性操作。
+
 ---
 
 ### Task 4: 全量验证与收尾
