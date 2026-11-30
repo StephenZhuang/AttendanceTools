@@ -397,7 +397,7 @@ export const api = window.api
 - [ ] **Step 7: 验证**
 
 Run: `npm run typecheck && npm test`
-Expected: 全部 PASS
+Expected: 全部 PASS（update-state 11 个用例；全量 101 个用例）
 
 - [ ] **Step 8: 提交**
 
@@ -743,7 +743,7 @@ git commit -m "docs: 新增发版手册并补录自动更新选型"
 - [ ] **Step 1: 全量检查**
 
 Run: `npm run typecheck && npm test`
-Expected: PASS
+Expected: `npm run typecheck` 0 errors；`npm test` 101/101 全部通过
 
 - [ ] **Step 2: 构建验证**
 
@@ -782,3 +782,13 @@ Run: `npm run dev`（后台，长 timeout）
 - **直发无草稿环节**：坏包会直接推给客户端，靠「mac 本机安装验证 + typecheck/test」控制风险
 - **本地 `npm run dist:mac`** 现在默认走 universal + 公证，无凭据时用 `-c.mac.notarize=false -c.mac.identity=null` 冒烟
 - 更新器测试只能端到端验证（需要已发布的两版应用），开发期以 reducer 单测 + dev 冒烟覆盖
+
+---
+
+## 执行偏差记录
+
+- Toast 用 `Toast.info({ content, duration: 10 })`（Semi 2.105 无 `Toast.open`）。
+- update-state 增加去重契约：同百分比 progress、ready 后 error、重复 downloaded/error 均返回原引用，UpdateService.emit 相同引用不广播。
+- 主进程广播前检查 `mainWindow && !mainWindow.isDestroyed()`，并监听 `closed` 置空。
+- 新增 `UPDATE_STATUS_CHANNEL` 常量集中定义。
+- CI 工作流按代码审查加固：`forceCodeSigning: true` + 签名凭据 preflight、`check` 仅限 main 分支、发布改为 draft→`gh release edit --draft=false` 原子转正、`git ls-remote --exit-code` 区分 tag 不存在与网络错误、check 任务在构建前跑 typecheck+test、并发组/超时/产物保留 7 天。

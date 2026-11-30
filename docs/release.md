@@ -1,0 +1,88 @@
+# 发版手册
+
+## 仓库与目标客户
+
+- GitHub 仓库 `StephenZhuang/AttendanceTools` **必须保持 public**：私有仓库回到 Free 计划后 Actions 存储配额仅 500MB，且 macOS runner 按 10 倍分钟计费，很容易耗尽额度。
+- 更新源为 GitHub Releases：客户端经 electron-updater 读取 Release 中的 `latest-mac.yml` / `latest.yml` 与安装包。主要用户在日本，发布后确认网络可达。
+
+## 首次发版前置：GitHub Secrets
+
+在仓库 Settings → Secrets and variables → Actions 一次性配置 5 个 Secret：
+
+| Secret | 内容 |
+|--------|------|
+| `CSC_LINK` | Developer ID Application 证书 .p12 的 base64。macOS 下生成：`base64 -i DeveloperID.p12 \| pbcopy`，粘贴到 Secret 值即可 |
+| `CSC_KEY_PASSWORD` | 导出 .p12 时设置的密码 |
+| `APPLE_ID` | Apple 开发者账号邮箱 |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App 专用密码，在 appleid.apple.com 生成 |
+| `APPLE_TEAM_ID` | 开发者账号 Team ID |
+
+- mac 任务执行前有 `校验签名与公证凭据` preflight，缺任一 Secret 直接失败，不会空跑一次完整构建。
+- Windows 安装包不签名：用户首次安装出现 SmartScreen 提示属预期，引导「更多信息 → 仍要运行」。
+
+## 日常发版步骤
+
+1. 在 develop 上升级版本号并提交：
+
+   ```bash
+   npm version patch --no-git-tag-version   # 或 minor / major
+   git add package.json package-lock.json
+   git commit -m "chore: 版本号升至 x.y.z"
+   ```
+
+2. 合并 develop → main 并推送：
+
+   ```bash
+   git checkout main && git merge develop && git push
+   ```
+
+3. CI 自动执行：仅当 `package.json` 版本对应的 tag `vX.Y.Z` 不存在时才构建（先跑 typecheck + test）；mac（universal dmg+zip，签名+公证）与 win（x64 NSIS）并行构建，两平台都成功后创建 Release（直发非草稿）并打 tag。
+4. 在 Actions 页面观察结果；失败按《CI 失败恢复》处理。
+5. 发布后到 Releases 核对产物：`.dmg`、`.zip`、`latest-mac.yml`、`*Setup*.exe`、`latest.yml`。
+
+## 版本与 tag 规则
+
+- tag 形如 `vX.Y.Z`，由 CI 发布时自动创建，**禁止手动 push tag**。
+- tag 存在即视为该版本已发布：重复合并同版本会被跳过，不会重复构建。
+- 首个带自动更新的版本是基线：更早安装的版本不含更新器，不会自动升级，需手动安装一次。
+
+## CI 失败恢复
+
+| 场景 | 处理 |
+|------|------|
+| 构建阶段失败（tag 尚未创建） | 修复后重新 push，或 `gh run rerun --failed`（同版本可重试） |
+| 发布中途失败（已产生 draft Release + tag） | `gh release delete vX.Y.Z --yes --cleanup-tag` 清掉草稿与 tag，再重跑工作流 |
+| check 因临时网络失败判定异常 | 直接重跑即可，tag 门禁会重新判断 |
+
+发布任务先建草稿、再 `gh release edit --draft=false` 转正；草稿客户端不可见，不会收到坏版本。
+
+## 手动触发（workflow_dispatch）
+
+- 只能在 main 上手动触发：check 任务带 `if: github.ref == 'refs/heads/main'`，其他分支触发会被整体跳过。
+- 典型用途：失败修复后重跑、tag 门禁重新判断。
+
+## 本地应急发版（CI 不可用时）
+
+需要 `GH_TOKEN` 环境变量（repo 权限）。先 `npm run build` 保证 `out/` 是最新代码。
+
+macOS（本机需已安装 Developer ID 证书，并设置 `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`）：
+
+```bash
+GH_TOKEN=... npx electron-builder --mac --publish always
+```
+
+Windows x64（在 arm64 Mac 上必须显式 `--x64`，否则默认跟随宿主 arm64）：
+
+```bash
+GH_TOKEN=... npx electron-builder --win --x64 --publish always
+```
+
+发布后确认 Release 非 draft 且包含 `latest-mac.yml` / `latest.yml`。
+
+## 本地免签名快速打包（仅自测，不用于发布）
+
+`forceCodeSigning: true` 已开启，本地无证书时必须覆盖为 false，否则报错：
+
+```bash
+npx electron-builder --mac --dir -c.mac.notarize=false -c.mac.identity=null -c.mac.forceCodeSigning=false
+```
