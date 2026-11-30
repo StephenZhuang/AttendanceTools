@@ -53,7 +53,7 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
       return repo.createAttendance(seasonId, startTime, endTime, ignored, before, after)
     },
     listAttendances: seasonId => repo.listAttendances(seasonId),
-    getAttendanceDetail: id => repo.getAttendanceDetail(id),
+    getAttendanceDetail: (id, raw) => repo.getAttendanceDetail(id, raw === true),
     updateIgnored: (seasonId, id, ignored) => { guard(seasonId); repo.updateIgnored(seasonId, id, ignored) },
     deleteAttendance: (seasonId, id) => { guard(seasonId); repo.deleteAttendance(seasonId, id) },
     mergeAttendances: (seasonId, ids) => { guard(seasonId); repo.mergeAttendances(seasonId, ids) },
