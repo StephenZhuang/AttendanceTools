@@ -792,3 +792,4 @@ Run: `npm run dev`（后台，长 timeout）
 - 主进程广播前检查 `mainWindow && !mainWindow.isDestroyed()`，并监听 `closed` 置空。
 - 新增 `UPDATE_STATUS_CHANNEL` 常量集中定义。
 - CI 工作流按代码审查加固：`forceCodeSigning: true` + 签名凭据 preflight、`check` 仅限 main 分支、发布改为 draft→`gh release edit --draft=false` 原子转正、`git ls-remote --exit-code` 区分 tag 不存在与网络错误、check 任务在构建前跑 typecheck+test、并发组/超时/产物保留 7 天。
+- 终审加固：下载停滞 5 分钟无进度看门狗转 error 恢复按钮、安装锁 30 秒后解锁允许重试、就绪提示挂载时从 `getUpdateStatus` 补种并同版本去重、updater error 本地 console 输出、`UpdateBridge` 类型上收 `shared/types.ts`、广播前补 `webContents.isDestroyed()` 守卫。
