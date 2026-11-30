@@ -1,6 +1,6 @@
 import { IconCalendar, IconCalendarClock, IconClose, IconHistogram, IconSave, IconSetting, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
 import { Button, DatePicker, Empty, Input, Layout, Modal, Nav, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatLocal } from '../../core/csv'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
@@ -30,6 +30,21 @@ export default function App(): JSX.Element {
   const [newSeasonStart, setNewSeasonStart] = useState<string | null>(null)
   const season = state.seasons.find(s => s.id === state.seasonId) ?? null
   const allianceName = state.alliances.find(a => a.id === state.allianceId)?.name ?? ''
+
+  useEffect(() => {
+    return api.onUpdateStatus(s => {
+      if (s.state !== 'ready') return
+      Toast.info({
+        content: (
+          <span>
+            新版本 v{s.newVersion} 已就绪，
+            <a style={{ cursor: 'pointer' }} onClick={() => void api.installUpdate()}>重启安装</a>
+          </span>
+        ),
+        duration: 10
+      })
+    })
+  }, [])
 
   if (!state.ready) return <div className="onboard-wrap"><Empty description="加载中" /></div>
 

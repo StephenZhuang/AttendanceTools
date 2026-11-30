@@ -2,7 +2,7 @@ import { IconBook, IconCalendar, IconChevronRight, IconRefresh, IconUserGroup } 
 import { Button, Input, Modal, SideSheet, Space, Table, Tag, Toast } from '@douyinfe/semi-ui'
 import { useEffect, useState } from 'react'
 import { formatDisplay } from '../../../core/csv'
-import type { Alliance, Season } from '../../../shared/types'
+import type { Alliance, Season, UpdateStatus } from '../../../shared/types'
 import { api } from '../api'
 import { Panel } from '../components/ui'
 
@@ -21,6 +21,18 @@ type DeleteTarget =
   | { type: 'alliance'; id: number; name: string; seasons: number; attendances: number; members: number }
   | { type: 'season'; id: number; name: string; attendances: number }
 
+function updateStatusText(s: UpdateStatus | null): string {
+  if (s === null) return ''
+  switch (s.state) {
+    case 'idle': return ''
+    case 'checking': return '检查中…'
+    case 'up-to-date': return '已是最新'
+    case 'downloading': return `下载中 ${s.percent}%`
+    case 'ready': return `新版本 v${s.newVersion} 已就绪`
+    case 'error': return '检查失败'
+  }
+}
+
 export default function SettingsPage({ alliances, allianceId, seasons, seasonId, onAlliancesChanged, onSeasonsChanged, onDeleted }: Props): JSX.Element {
   const [sheet, setSheet] = useState<'alliance' | 'season' | null>(null)
   const [renaming, setRenaming] = useState<RenameTarget | null>(null)
@@ -28,6 +40,8 @@ export default function SettingsPage({ alliances, allianceId, seasons, seasonId,
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
   const [confirmInput, setConfirmInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [updateVisible, setUpdateVisible] = useState(false)
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null)
 
   const openRename = (target: RenameTarget): void => {
     setRenaming(target)
@@ -100,11 +114,16 @@ export default function SettingsPage({ alliances, allianceId, seasons, seasonId,
     void onSeasonsChanged()
   }, [])
 
+  useEffect(() => {
+    void api.getUpdateStatus().then(setUpdateStatus)
+    return api.onUpdateStatus(setUpdateStatus)
+  }, [])
+
   const menuItems: { key: string; icon: JSX.Element; tint: string; text: string; onClick: () => void }[] = [
     { key: 'alliance', icon: <IconUserGroup />, tint: 'green', text: '同盟管理', onClick: () => setSheet('alliance') },
     { key: 'season', icon: <IconCalendar />, tint: 'violet', text: '赛季管理', onClick: () => setSheet('season') },
     { key: 'manual', icon: <IconBook />, tint: 'cyan', text: '用户使用手册', onClick: () => { void openManual() } },
-    { key: 'update', icon: <IconRefresh />, tint: 'amber', text: '软件更新', onClick: () => Toast.info('功能开发中') }
+    { key: 'update', icon: <IconRefresh />, tint: 'amber', text: '软件更新', onClick: () => setUpdateVisible(true) }
   ]
 
   return (
@@ -173,6 +192,21 @@ export default function SettingsPage({ alliances, allianceId, seasons, seasonId,
               )
             }
           ]} />
+      </SideSheet>
+      <SideSheet title="软件更新" visible={updateVisible} width={420} onCancel={() => setUpdateVisible(false)}>
+        <Space vertical align="start" style={{ width: '100%' }}>
+          <span>版本 {updateStatus?.currentVersion ?? ''}</span>
+          <span style={{ minHeight: 20 }}>{updateStatusText(updateStatus)}</span>
+          <Space>
+            <Button
+              disabled={updateStatus === null || updateStatus.state === 'checking' || updateStatus.state === 'downloading' || updateStatus.state === 'ready'}
+              onClick={() => void api.checkForUpdates()}
+            >检查更新</Button>
+            {updateStatus?.state === 'ready' && (
+              <Button theme="solid" type="primary" onClick={() => void api.installUpdate()}>重启安装</Button>
+            )}
+          </Space>
+        </Space>
       </SideSheet>
       <Modal title={renaming?.type === 'alliance' ? '同盟改名' : '赛季改名'} visible={renaming !== null} okText="保存"
         maskClosable={false} confirmLoading={busy} okButtonProps={{ disabled: busy }}
