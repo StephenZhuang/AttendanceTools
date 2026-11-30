@@ -98,6 +98,23 @@ export interface PreviewResult {
   beforeRaw: string; afterRaw: string
 }
 
+// 自动更新状态（主进程推送，spec §11）
+export type UpdateStatus =
+  | { state: 'idle'; currentVersion: string }
+  | { state: 'checking'; currentVersion: string }
+  | { state: 'up-to-date'; currentVersion: string }
+  | { state: 'downloading'; currentVersion: string; newVersion: string; percent: number }
+  | { state: 'ready'; currentVersion: string; newVersion: string }
+  | { state: 'error'; currentVersion: string }
+
+export type UpdateEvent =
+  | { type: 'checking' }
+  | { type: 'not-available' }
+  | { type: 'available'; newVersion: string }
+  | { type: 'progress'; percent: number }
+  | { type: 'downloaded'; newVersion: string }
+  | { type: 'error' }
+
 // IPC 契约：主进程实现 Api，preload 包装为 Promise 版暴露 window.api
 export interface Api {
   listAlliances(): Alliance[]
