@@ -5,6 +5,9 @@ directories:
 files:
   - out/**
   - package.json
+extraResources:
+  - from: docs/用户使用手册.html
+    to: 用户使用手册.html
 mac:
   target: dmg
   category: public.app-category.utilities

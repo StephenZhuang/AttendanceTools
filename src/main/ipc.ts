@@ -1,5 +1,6 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, nativeImage } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, shell } from 'electron'
 import fs from 'node:fs'
+import path from 'node:path'
 import { decodeCsv, formatDisplay, orderByFileTime, parseFileTime, parseMembers } from '../core/csv'
 import { aggregateAttendance } from '../core/stats'
 import type { Api } from '../shared/types'
@@ -90,6 +91,13 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
       if (!file) return null
       fs.writeFileSync(file, Buffer.from(deps.dbBytes()))
       return file
+    },
+    openUserManual: async () => {
+      const file = app.isPackaged
+        ? path.join(process.resourcesPath, '用户使用手册.html')
+        : path.join(app.getAppPath(), 'docs', '用户使用手册.html')
+      const err = await shell.openPath(file)
+      if (err) throw new Error(err)
     }
   }
   for (const [name, fn] of Object.entries(handlers)) {

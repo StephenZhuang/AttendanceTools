@@ -1,10 +1,10 @@
-import { IconCalendar, IconUserGroup } from '@douyinfe/semi-icons'
-import { Button, Input, Modal, Space, Table, Tag, Toast } from '@douyinfe/semi-ui'
+import { IconBook, IconCalendar, IconChevronRight, IconRefresh, IconUserGroup } from '@douyinfe/semi-icons'
+import { Button, Input, Modal, SideSheet, Space, Table, Tag, Toast } from '@douyinfe/semi-ui'
 import { useEffect, useState } from 'react'
 import { formatDisplay } from '../../../core/csv'
 import type { Alliance, Season } from '../../../shared/types'
 import { api } from '../api'
-import { Panel, PanelTitle } from '../components/ui'
+import { Panel } from '../components/ui'
 
 interface Props {
   alliances: Alliance[]
@@ -21,7 +21,8 @@ type DeleteTarget =
   | { type: 'alliance'; id: number; name: string; seasons: number; attendances: number; members: number }
   | { type: 'season'; id: number; name: string; attendances: number }
 
-export default function ManagePage({ alliances, allianceId, seasons, seasonId, onAlliancesChanged, onSeasonsChanged, onDeleted }: Props): JSX.Element {
+export default function SettingsPage({ alliances, allianceId, seasons, seasonId, onAlliancesChanged, onSeasonsChanged, onDeleted }: Props): JSX.Element {
+  const [sheet, setSheet] = useState<'alliance' | 'season' | null>(null)
   const [renaming, setRenaming] = useState<RenameTarget | null>(null)
   const [renameInput, setRenameInput] = useState('')
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
@@ -79,6 +80,14 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
     }
   }
 
+  const openManual = async (): Promise<void> => {
+    try {
+      await api.openUserManual()
+    } catch (e) {
+      Toast.error((e as Error).message)
+    }
+  }
+
   const deleteSummary = deleting === null ? ''
     : deleting.type === 'alliance'
       ? `将删除「${deleting.name}」及其 ${deleting.seasons} 个赛季、${deleting.attendances} 次考勤记录、${deleting.members} 名成员档案，不可恢复。输入同盟名确认：`
@@ -91,10 +100,27 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
     void onSeasonsChanged()
   }, [])
 
+  const menuItems: { key: string; icon: JSX.Element; tint: string; text: string; onClick: () => void }[] = [
+    { key: 'alliance', icon: <IconUserGroup />, tint: 'green', text: '同盟管理', onClick: () => setSheet('alliance') },
+    { key: 'season', icon: <IconCalendar />, tint: 'violet', text: '赛季管理', onClick: () => setSheet('season') },
+    { key: 'manual', icon: <IconBook />, tint: 'cyan', text: '用户使用手册', onClick: () => { void openManual() } },
+    { key: 'update', icon: <IconRefresh />, tint: 'amber', text: '软件更新', onClick: () => Toast.info('功能开发中') }
+  ]
+
   return (
-    <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
+    <>
       <Panel>
-        <PanelTitle icon={<IconUserGroup />} tint="green">同盟管理</PanelTitle>
+        <div className="settings-menu">
+          {menuItems.map(item => (
+            <button key={item.key} type="button" className="settings-item" onClick={item.onClick}>
+              <span className={`chip chip-${item.tint}`}>{item.icon}</span>
+              <span className="settings-item-label">{item.text}</span>
+              <IconChevronRight className="settings-item-arrow" />
+            </button>
+          ))}
+        </div>
+      </Panel>
+      <SideSheet title="同盟管理" visible={sheet === 'alliance'} width={720} onCancel={() => setSheet(null)}>
         <Table rowKey="id" pagination={false} dataSource={alliances}
           columns={[
             {
@@ -118,9 +144,8 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
               )
             }
           ]} />
-      </Panel>
-      <Panel delay={60}>
-        <PanelTitle icon={<IconCalendar />} tint="violet">赛季管理</PanelTitle>
+      </SideSheet>
+      <SideSheet title="赛季管理" visible={sheet === 'season'} width={720} onCancel={() => setSheet(null)}>
         <Table rowKey="id" pagination={false} dataSource={seasons}
           columns={[
             {
@@ -148,7 +173,7 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
               )
             }
           ]} />
-      </Panel>
+      </SideSheet>
       <Modal title={renaming?.type === 'alliance' ? '同盟改名' : '赛季改名'} visible={renaming !== null} okText="保存"
         maskClosable={false} confirmLoading={busy} okButtonProps={{ disabled: busy }}
         onOk={() => { void submitRename() }} onCancel={() => setRenaming(null)}>
@@ -162,6 +187,6 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
           <Input value={confirmInput} onChange={setConfirmInput} style={{ width: '100%' }} />
         </Space>
       </Modal>
-    </Space>
+    </>
   )
 }

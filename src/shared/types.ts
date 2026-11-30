@@ -132,4 +132,5 @@ export interface Api {
   exportAttendanceExcel(attendanceId: number, ignored: string[]): Promise<string | null>
   exportRangeExcel(seasonId: number, range: TimeRange, label: string): Promise<string | null>
   backupDatabase(): Promise<string | null>
+  openUserManual(): Promise<void>
 }

@@ -9,7 +9,7 @@ const METHODS: (keyof Api)[] = [
   'previewAttendance', 'createAttendance', 'listAttendances', 'getAttendanceDetail',
   'updateIgnored', 'deleteAttendance', 'mergeAttendances', 'unmergeAttendance', 'getLastIgnored',
   'listMembers', 'getMemberSnapshots', 'mergeMembers', 'getSeasonMemberHistories', 'getRangeStats',
-  'copyPng', 'copyText', 'exportAttendanceExcel', 'exportRangeExcel', 'backupDatabase'
+  'copyPng', 'copyText', 'exportAttendanceExcel', 'exportRangeExcel', 'backupDatabase', 'openUserManual'
 ]
 
 const api = Object.fromEntries(
