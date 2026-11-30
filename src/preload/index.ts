@@ -4,8 +4,8 @@ import type { Api } from '../shared/types'
 type AsyncApi = { [K in keyof Api]: (...args: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> }
 
 const METHODS: (keyof Api)[] = [
-  'listAlliances', 'createAlliance', 'getSetting', 'setSetting',
-  'listSeasons', 'createSeason', 'listNodes', 'saveNode', 'deleteNode',
+  'listAlliances', 'createAlliance', 'renameAlliance', 'deleteAlliance', 'getSetting', 'setSetting',
+  'listSeasons', 'createSeason', 'renameSeason', 'deleteSeason', 'listNodes', 'saveNode', 'deleteNode',
   'previewAttendance', 'createAttendance', 'listAttendances', 'getAttendanceDetail',
   'updateIgnored', 'deleteAttendance', 'getLastIgnored',
   'listMembers', 'getMemberSnapshots', 'mergeMembers', 'getSeasonMemberHistories', 'getRangeStats',

@@ -56,22 +56,74 @@ export class Repo {
 
   createAlliance(name: string): Alliance {
     this.run('INSERT INTO alliance (name, created_at) VALUES (?, ?)', [name, this.now()])
-    return { id: this.lastId(), name }
+    return { id: this.lastId(), name, seasonCount: 0, memberCount: 0, attendanceCount: 0 }
   }
 
   listAlliances(): Alliance[] {
-    return this.all('SELECT id, name FROM alliance ORDER BY id').map(r => ({ id: r.id as number, name: r.name as string }))
+    return this.all(`SELECT a.id, a.name,
+      (SELECT COUNT(*) FROM season WHERE alliance_id = a.id) AS season_count,
+      (SELECT COUNT(*) FROM member WHERE alliance_id = a.id AND status != 'merged') AS member_count,
+      (SELECT COUNT(*) FROM attendance t JOIN season s ON t.season_id = s.id WHERE s.alliance_id = a.id AND t.deleted = 0) AS attendance_count
+      FROM alliance a ORDER BY a.id`)
+      .map(r => ({
+        id: r.id as number, name: r.name as string,
+        seasonCount: r.season_count as number, memberCount: r.member_count as number, attendanceCount: r.attendance_count as number
+      }))
+  }
+
+  // 同盟名 UNIQUE 由库约束兜底，转成面向用户的中文提示
+  renameAlliance(id: number, name: string): void {
+    try {
+      this.run('UPDATE alliance SET name = ? WHERE id = ?', [name, id])
+    } catch (e) {
+      if ((e as Error).message.includes('UNIQUE')) throw new Error('同盟名已存在')
+      throw e
+    }
+  }
+
+  // 硬删级联（spec §3 管理页 / data-model 删除语义）；先清合并链引用再删成员，规避外键约束
+  deleteAlliance(id: number): void {
+    this.batch(() => {
+      this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT u.id FROM upload u JOIN attendance a ON u.attendance_id = a.id JOIN season s ON a.season_id = s.id WHERE s.alliance_id = ?)', [id])
+      this.run('DELETE FROM upload WHERE attendance_id IN (SELECT a.id FROM attendance a JOIN season s ON a.season_id = s.id WHERE s.alliance_id = ?)', [id])
+      this.run('DELETE FROM attendance WHERE season_id IN (SELECT id FROM season WHERE alliance_id = ?)', [id])
+      this.run('DELETE FROM node WHERE season_id IN (SELECT id FROM season WHERE alliance_id = ?)', [id])
+      this.run('DELETE FROM season WHERE alliance_id = ?', [id])
+      this.run('UPDATE member SET merged_into_id = NULL WHERE alliance_id = ?', [id])
+      this.run('DELETE FROM member WHERE alliance_id = ?', [id])
+      this.run('DELETE FROM alliance WHERE id = ?', [id])
+    })
   }
 
   createSeason(allianceId: number, name: string, startTime: string): Season {
     this.run('INSERT INTO season (alliance_id, name, start_time, created_at) VALUES (?, ?, ?, ?)', [allianceId, name, startTime, this.now()])
-    return { id: this.lastId(), allianceId, name, startTime, isLatest: true }
+    return { id: this.lastId(), allianceId, name, startTime, isLatest: true, attendanceCount: 0 }
   }
 
   listSeasons(allianceId: number): Season[] {
-    const rows = this.all('SELECT id, alliance_id, name, start_time FROM season WHERE alliance_id = ? ORDER BY id', [allianceId])
+    const rows = this.all(`SELECT s.id, s.alliance_id, s.name, s.start_time,
+      (SELECT COUNT(*) FROM attendance WHERE season_id = s.id AND deleted = 0) AS attendance_count
+      FROM season s WHERE s.alliance_id = ? ORDER BY s.id`, [allianceId])
     const maxId = rows.length ? Math.max(...rows.map(r => r.id as number)) : -1
-    return rows.map(r => ({ id: r.id as number, allianceId: r.alliance_id as number, name: r.name as string, startTime: r.start_time as string, isLatest: r.id === maxId }))
+    return rows.map(r => ({
+      id: r.id as number, allianceId: r.alliance_id as number, name: r.name as string,
+      startTime: r.start_time as string, isLatest: r.id === maxId, attendanceCount: r.attendance_count as number
+    }))
+  }
+
+  renameSeason(seasonId: number, name: string): void {
+    this.run('UPDATE season SET name = ? WHERE id = ?', [name, seasonId])
+  }
+
+  // 硬删级联；成员档案跨赛季保留（spec §3 管理页）
+  deleteSeason(seasonId: number): void {
+    this.batch(() => {
+      this.run('DELETE FROM member_snapshot WHERE upload_id IN (SELECT id FROM upload WHERE attendance_id IN (SELECT id FROM attendance WHERE season_id = ?))', [seasonId])
+      this.run('DELETE FROM upload WHERE attendance_id IN (SELECT id FROM attendance WHERE season_id = ?)', [seasonId])
+      this.run('DELETE FROM attendance WHERE season_id = ?', [seasonId])
+      this.run('DELETE FROM node WHERE season_id = ?', [seasonId])
+      this.run('DELETE FROM season WHERE id = ?', [seasonId])
+    })
   }
 
   isLatestSeason(seasonId: number): boolean {

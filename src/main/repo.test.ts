@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { decodeCsv, parseMembers } from '../core/csv'
-import type { MemberRow, UploadInput } from '../shared/types'
+import type { MemberRow, Season, UploadInput } from '../shared/types'
 import { openDb } from './db'
 import { Repo } from './repo'
 
@@ -348,5 +348,84 @@ describe('成员出勤历史', () => {
     const h = repo.getSeasonMemberHistories(seasonId)
     expect(h[oldM.id]).toBeUndefined()
     expect(h[target.id].map(e => e.status)).toEqual(['attended'])
+  })
+})
+
+describe('管理操作：改名与删除', () => {
+  async function seeded(): Promise<{ repo: Repo; allianceId: number; s1: Season; s2: Season }> {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('manage-a')
+    const s1 = repo.createSeason(a.id, 'S1', '2026-01-01T00:00:00')
+    const s2 = repo.createSeason(a.id, 'S2', '2026-06-01T00:00:00')
+    return { repo, allianceId: a.id, s1, s2 }
+  }
+
+  it('同盟改名；重名报错', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    repo.createAlliance('B')
+    repo.renameAlliance(a.id, 'A2')
+    expect(repo.listAlliances().map(x => x.name)).toEqual(['A2', 'B'])
+    expect(() => repo.renameAlliance(a.id, 'B')).toThrow('同盟名已存在')
+  })
+
+  it('赛季改名即时生效', async () => {
+    const { repo, allianceId, s1 } = await seeded()
+    repo.renameSeason(s1.id, 'S1-改')
+    expect(repo.listSeasons(allianceId).find(s => s.id === s1.id)!.name).toBe('S1-改')
+  })
+
+  it('列表携带赛季数/成员数/考勤次数，软删考勤不计入', async () => {
+    const { repo, allianceId, s1, s2 } = await seeded()
+    const att = repo.createAttendance(s1.id, '2026-01-02T08:00:00', '2026-01-02T20:00:00', [],
+      syntheticUpload('2026-01-02T08:00:00', [makeRow('甲', 10, 'F1')]),
+      syntheticUpload('2026-01-02T20:00:00', [makeRow('甲', 20, 'F1')]))
+    repo.createAttendance(s1.id, '2026-01-03T08:00:00', '2026-01-03T20:00:00', [],
+      syntheticUpload('2026-01-03T08:00:00', [makeRow('甲', 20, 'F1')]),
+      syntheticUpload('2026-01-03T20:00:00', [makeRow('甲', 30, 'F1')]))
+    repo.deleteAttendance(s1.id, att.id)
+    const all = repo.listAlliances().find(x => x.id === allianceId)!
+    expect(all.seasonCount).toBe(2)
+    expect(all.memberCount).toBe(1)
+    expect(all.attendanceCount).toBe(1)
+    const list = repo.listSeasons(allianceId)
+    expect(list.find(s => s.id === s1.id)!.attendanceCount).toBe(1)
+    expect(list.find(s => s.id === s2.id)!.attendanceCount).toBe(0)
+  })
+
+  it('删除赛季级联清理考勤/快照/节点，成员档案保留，最新回退', async () => {
+    const { repo, allianceId, s1, s2 } = await seeded()
+    repo.saveNode(s1.id, null, '中期结算', '2026-03-01T00:00:00')
+    repo.createAttendance(s1.id, '2026-01-02T08:00:00', '2026-01-02T20:00:00', [],
+      syntheticUpload('2026-01-02T08:00:00', [makeRow('甲', 10, 'F1')]),
+      syntheticUpload('2026-01-02T20:00:00', [makeRow('甲', 20, 'F1')]))
+    const m = repo.listMembers(allianceId).find(x => x.name === '甲')!
+    expect(repo.getMemberSnapshots(m.id).length).toBe(2)
+    repo.deleteSeason(s2.id)
+    expect(repo.listSeasons(allianceId).map(s => s.id)).toEqual([s1.id])
+    expect(repo.isLatestSeason(s1.id)).toBe(true)
+    repo.deleteSeason(s1.id)
+    expect(repo.listAttendances(s1.id)).toEqual([])
+    expect(repo.listNodes(s1.id)).toEqual([])
+    expect(repo.getMemberSnapshots(m.id)).toEqual([])
+    expect(repo.listMembers(allianceId).map(x => x.name)).toEqual(['甲'])
+  })
+
+  it('删除同盟级联清空全部数据（含合并链）', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('甲盟')
+    const b = repo.createAlliance('乙盟')
+    const s = repo.createSeason(a.id, 'S1', '2026-01-01T00:00:00')
+    repo.createSeason(b.id, 'T1', '2026-01-01T00:00:00')
+    repo.createAttendance(s.id, '2026-01-02T08:00:00', '2026-01-02T20:00:00', [],
+      syntheticUpload('2026-01-02T08:00:00', [makeRow('旧名', 10, 'F1'), makeRow('目标', 10, 'F1')]),
+      syntheticUpload('2026-01-02T20:00:00', [makeRow('旧名', 20, 'F1'), makeRow('目标', 20, 'F1')]))
+    const ms = repo.listMembers(a.id)
+    repo.mergeMembers(ms.find(m => m.name === '旧名')!.id, ms.find(m => m.name === '目标')!.id)
+    repo.deleteAlliance(a.id)
+    expect(repo.listAlliances().map(x => x.name)).toEqual(['乙盟'])
+    expect(repo.listSeasons(a.id)).toEqual([])
+    expect(repo.listMembers(a.id)).toEqual([])
+    expect(repo.listSeasons(b.id).length).toBe(1)
   })
 })

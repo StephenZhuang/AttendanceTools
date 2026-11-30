@@ -81,8 +81,8 @@ export interface RangeStats {
   factions: FactionSeasonRow[]
 }
 
-export interface Alliance { id: number; name: string }
-export interface Season { id: number; allianceId: number; name: string; startTime: string; isLatest: boolean }
+export interface Alliance { id: number; name: string; seasonCount: number; memberCount: number; attendanceCount: number }
+export interface Season { id: number; allianceId: number; name: string; startTime: string; isLatest: boolean; attendanceCount: number }
 export interface NodeMarker { id: number; seasonId: number; name: string; time: string }
 export interface Member { id: number; allianceId: number; name: string; status: 'active' | 'left' | 'merged'; mergedIntoId: number | null }
 export interface AttendanceMeta { id: number; seasonId: number; startTime: string; endTime: string; ignored: string[]; createdAt: string }
@@ -101,10 +101,14 @@ export interface PreviewResult {
 export interface Api {
   listAlliances(): Alliance[]
   createAlliance(name: string): Alliance
+  renameAlliance(id: number, name: string): void
+  deleteAlliance(id: number): void
   getSetting(key: string): string | null
   setSetting(key: string, value: string): void
   listSeasons(allianceId: number): Season[]
   createSeason(allianceId: number, name: string, startTime: string): Season
+  renameSeason(seasonId: number, name: string): void
+  deleteSeason(seasonId: number): void
   listNodes(seasonId: number): NodeMarker[]
   saveNode(seasonId: number, id: number | null, name: string, time: string): NodeMarker
   deleteNode(seasonId: number, id: number): void
