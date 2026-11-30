@@ -603,3 +603,50 @@ describe('考勤合并：查询折叠', () => {
     expect(repo.getRangeStats(seasonId, full).attendanceCount).toBe(3)
   })
 })
+
+describe('考勤合并：组标识与时间顺序不一致', () => {
+  it('组标识取最小行 id 而非时间首行，单元区间按时间首末', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('M')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    // 创建顺序与时间顺序故意不一致：先创建 10:00（id 最小），再创建 08:00、09:00
+    const late = repo.createAttendance(s.id, '2026-11-02T10:00:00', '2026-11-02T11:00:00', [],
+      syntheticUpload('2026-11-02T10:00:00', [makeRow('甲', 30, 'F1')]),
+      syntheticUpload('2026-11-02T11:00:00', [makeRow('甲', 40, 'F1')]))
+    const early = repo.createAttendance(s.id, '2026-11-02T08:00:00', '2026-11-02T09:00:00', ['桃'],
+      syntheticUpload('2026-11-02T08:00:00', [makeRow('甲', 10, 'F1')]),
+      syntheticUpload('2026-11-02T09:00:00', [makeRow('甲', 20, 'F1')]))
+    const mid = repo.createAttendance(s.id, '2026-11-02T09:00:00', '2026-11-02T09:30:00', [],
+      syntheticUpload('2026-11-02T09:00:00', [makeRow('甲', 20, 'F1')]),
+      syntheticUpload('2026-11-02T09:30:00', [makeRow('甲', 30, 'F1')]))
+    repo.mergeAttendances(s.id, [early.id, mid.id])
+    repo.mergeAttendances(s.id, [early.id, late.id])
+    const list = repo.listAttendances(s.id)
+    expect(list.map(x => x.mergeGroupId)).toEqual([late.id, late.id, late.id])
+    const d = repo.getAttendanceDetail(early.id)
+    expect(d.meta.id).toBe(late.id)
+    expect(d.meta.startTime).toBe('2026-11-02T08:00:00')
+    expect(d.meta.endTime).toBe('2026-11-02T11:00:00')
+    expect(d.meta.mergeCount).toBe(3)
+    const jia = d.results.find(r => r.name === '甲')!
+    expect(jia.meritBefore).toBe(10)
+    expect(jia.meritAfter).toBe(40)
+  })
+
+  it('按非组标识行 id 查看也折叠为整个单元', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('M')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const m1 = repo.createAttendance(s.id, '2026-11-02T08:00:00', '2026-11-02T09:00:00', [],
+      syntheticUpload('2026-11-02T08:00:00', [makeRow('甲', 10, 'F1')]),
+      syntheticUpload('2026-11-02T09:00:00', [makeRow('甲', 20, 'F1')]))
+    const m2 = repo.createAttendance(s.id, '2026-11-02T10:00:00', '2026-11-02T11:00:00', [],
+      syntheticUpload('2026-11-02T10:00:00', [makeRow('甲', 20, 'F1')]),
+      syntheticUpload('2026-11-02T11:00:00', [makeRow('甲', 35, 'F1')]))
+    repo.mergeAttendances(s.id, [m1.id, m2.id])
+    const d = repo.getAttendanceDetail(m2.id)
+    expect(d.meta.id).toBe(m1.id)
+    expect(d.meta.mergeCount).toBe(2)
+    expect(d.results.find(r => r.name === '甲')!.delta).toBe(25)
+  })
+})
