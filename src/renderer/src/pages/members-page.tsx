@@ -23,6 +23,7 @@ export default function MembersPage({ allianceId, seasonId, seasonName }: Props)
   const [targetId, setTargetId] = useState<number | null>(null)
   // spec §9：全员历史在成员页会话内只计算一次，离开页面/切换赛季/合并后失效
   const historiesRef = useRef<Record<number, MemberHistoryEntry[]> | null>(null)
+  const historiesSeq = useRef(0)
 
   const reload = useCallback(async () => {
     try {
@@ -33,6 +34,7 @@ export default function MembersPage({ allianceId, seasonId, seasonName }: Props)
   useEffect(() => {
     setDetail(null); setHistory(null); setMergeOpen(false); setOldId(null); setTargetId(null); setSearch('')
     historiesRef.current = null
+    historiesSeq.current += 1
   }, [allianceId, seasonId])
 
   const keyword = search.trim().toLowerCase()
@@ -48,7 +50,13 @@ export default function MembersPage({ allianceId, seasonId, seasonName }: Props)
   const openHistory = async (m: Member): Promise<void> => {
     if (seasonId === null) { Toast.warning('请先创建赛季'); return }
     try {
-      if (historiesRef.current === null) historiesRef.current = await api.getSeasonMemberHistories(seasonId)
+      const seq = historiesSeq.current
+      if (historiesRef.current === null) {
+        const data = await api.getSeasonMemberHistories(seasonId)
+        // 请求期间切换赛季/同盟或完成合并则丢弃结果（spec §9：数据变更后缓存失效）
+        if (historiesSeq.current !== seq) return
+        historiesRef.current = data
+      }
       setHistory({ member: m, entries: historiesRef.current[m.id] ?? [] })
     } catch (e) { Toast.error((e as Error).message) }
   }
@@ -66,6 +74,7 @@ export default function MembersPage({ allianceId, seasonId, seasonName }: Props)
           Toast.success('合并完成')
           setMergeOpen(false); setOldId(null); setTargetId(null)
           historiesRef.current = null
+          historiesSeq.current += 1
           await reload()
         } catch (e) { Toast.error((e as Error).message) }
       }
