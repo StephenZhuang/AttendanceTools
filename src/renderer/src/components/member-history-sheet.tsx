@@ -33,6 +33,7 @@ export default function MemberHistorySheet({ member, seasonName, entries, onClos
                     <div>
                       <div>{HISTORY_STATUS_LABEL[e.status]}</div>
                       <div>{formatDisplay(e.startTime)} → {formatDisplay(e.endTime)}</div>
+                      {e.mergeCount > 1 && <div>含 {e.mergeCount} 份考勤</div>}
                     </div>
                   }>
                     <span className={`history-cell history-${e.status}`} />
