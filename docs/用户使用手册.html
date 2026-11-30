@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三战考勤工具 · 用户使用手册</title>
+<meta name="description" content="三战考勤工具用户使用手册：上传两份同盟统计 CSV，自动判定出勤，生成 PNG 长图与 Excel。">
+<style>
+  :root{
+    --paper:#f3efe6;
+    --card:#fbf9f3;
+    --card-strong:#fffdf8;
+    --ink:#1c1b17;
+    --ink-2:#403c33;
+    --muted:#6f6a5d;
+    --faint:#8f8878;
+    --line:#dcd4c3;
+    --line-soft:#eae4d7;
+    --red:#a83426;
+    --red-deep:#8c291d;
+    --red-soft:#f5e6e1;
+    --bronze:#8a6a3c;
+    --green:#3d6b50;
+    --green-soft:#eaf1eb;
+    --amber:#94651d;
+    --amber-soft:#f8efdb;
+    --blue:#0a5cff;
+    --blue-soft:#eef3ff;
+    --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong","SimSun",serif;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    --mono:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+    --shadow:0 1px 0 rgba(28,27,23,.04),0 24px 48px -36px rgba(28,27,23,.35);
+  }
+
+  *,*::before,*::after{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font:15px/1.8 var(--sans);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  }
+  ::selection{background:#e8c9bf;color:var(--ink)}
+  a{color:var(--red-deep)}
+  :focus-visible{outline:2px solid var(--red);outline-offset:3px}
+
+  .skip{
+    position:fixed;left:12px;top:-60px;z-index:99;
+    background:var(--ink);color:#f8f3e7;padding:8px 14px;border-radius:2px;
+    font-size:13px;text-decoration:none;transition:top .2s;
+  }
+  .skip:focus{top:12px}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    position:relative;
+    overflow:hidden;
+    background:#171611;
+    color:#f5f1e6;
+  }
+  .hero::before{
+    content:"";
+    position:absolute;inset:0;
+    background:
+      radial-gradient(900px 520px at 8% -10%,rgba(168,52,38,.32),transparent 62%),
+      radial-gradient(760px 460px at 96% 12%,rgba(138,106,60,.24),transparent 66%),
+      linear-gradient(180deg,#1d1b15 0%,#14130f 100%);
+  }
+  .hero::after{
+    content:"";
+    position:absolute;inset:0;
+    opacity:.16;
+    background-image:
+      linear-gradient(rgba(245,241,230,.28) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(245,241,230,.28) 1px,transparent 1px);
+    background-size:32px 32px;
+    -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.9),transparent 88%);
+            mask-image:linear-gradient(180deg,rgba(0,0,0,.9),transparent 88%);
+  }
+  .hero-spine{
+    position:absolute;
+    right:16px;top:0;bottom:0;
+    display:flex;align-items:center;
+    writing-mode:vertical-rl;
+    font-family:var(--serif);
+    font-size:11px;
+    letter-spacing:.42em;
+    color:rgba(245,241,230,.26);
+    pointer-events:none;
+  }
+  .hero-inner{
+    position:relative;
+    z-index:1;
+    max-width:1240px;
+    margin:0 auto;
+    padding:68px 36px 60px;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 332px;
+    gap:56px;
+    align-items:center;
+  }
+  .hero-copy > *{animation:rise .75s cubic-bezier(.2,.7,.2,1) both}
+  .hero-copy > :nth-child(2){animation-delay:.06s}
+  .hero-copy > :nth-child(3){animation-delay:.12s}
+  .hero-copy > :nth-child(4){animation-delay:.18s}
+  .hero-copy > :nth-child(5){animation-delay:.24s}
+  .hero-copy > :nth-child(6){animation-delay:.3s}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+  .eyebrow{
+    margin:0 0 18px;
+    font-size:11px;
+    letter-spacing:.24em;
+    color:#c8a97f;
+    text-transform:uppercase;
+  }
+  .hero h1{
+    margin:0 0 8px;
+    font-family:var(--serif);
+    font-weight:600;
+    font-size:clamp(40px,5.2vw,66px);
+    line-height:1.08;
+    letter-spacing:.03em;
+  }
+  .hero .subtitle{
+    margin:0 0 22px;
+    font-family:var(--serif);
+    font-size:clamp(19px,2.2vw,27px);
+    font-weight:400;
+    letter-spacing:.34em;
+    color:#d8cdb5;
+  }
+  .hero .lede{
+    max-width:560px;
+    margin:0;
+    color:#c9c2b2;
+    font-size:14.5px;
+    line-height:1.9;
+  }
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+  .chip{
+    border:1px solid rgba(245,241,230,.2);
+    border-radius:2px;
+    padding:3px 10px;
+    font-size:11.5px;
+    letter-spacing:.05em;
+    color:#cfc6b2;
+  }
+  .chip.accent{border-color:rgba(200,169,127,.55);color:#e2c99f}
+
+  .cover-card{
+    position:relative;
+    background:#f8f3e7;
+    color:var(--ink);
+    padding:24px 22px 20px;
+    border-radius:3px;
+    box-shadow:0 36px 80px -34px rgba(0,0,0,.7);
+    transform:rotate(-1.2deg);
+    animation:coverIn .9s cubic-bezier(.2,.7,.2,1) both;
+  }
+  @keyframes coverIn{from{opacity:0;transform:rotate(-3deg) translateY(22px)}to{opacity:1;transform:rotate(-1.2deg)}}
+  .cover-card::before{
+    content:"";
+    position:absolute;inset:7px;
+    border:1px solid #e0d6c1;
+    pointer-events:none;
+  }
+  .cover-kicker{
+    position:relative;
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:10.5px;letter-spacing:.16em;color:#7a7263;
+  }
+  .cover-rate{
+    position:relative;
+    margin:16px 0 0;
+    font-family:var(--serif);
+    font-size:58px;
+    line-height:1;
+    font-weight:600;
+  }
+  .cover-rate span{font-size:24px;color:var(--red);margin-left:2px}
+  .cover-caption{position:relative;font-size:11px;color:#7a7263;letter-spacing:.08em}
+  .cover-stats{
+    position:relative;
+    display:flex;gap:22px;
+    margin:15px 0;
+    padding:10px 0;
+    border-top:1px solid #ddd3bf;
+    border-bottom:1px solid #ddd3bf;
+  }
+  .cover-stats b{display:block;font-family:var(--serif);font-size:18px;font-weight:600;line-height:1.3}
+  .cover-stats span{font-size:10px;color:#8a8272;letter-spacing:.06em}
+  .cover-bars{position:relative;display:grid;gap:8px}
+  .cb-row{display:grid;grid-template-columns:50px 1fr 34px;gap:8px;align-items:center;font-size:10.5px;color:#6f6758}
+  .cb-row i{display:block;height:5px;background:#e5dcc9}
+  .cb-row i b{display:block;height:100%;background:var(--red)}
+  .cb-row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+  .seal{
+    position:absolute;
+    right:-16px;top:-20px;
+    width:72px;height:72px;
+    display:grid;grid-template-columns:1fr 1fr;place-items:center;
+    background:var(--red);
+    color:#f8f1e4;
+    font-family:var(--serif);
+    font-size:19px;
+    line-height:1;
+    border:2px solid #7d2419;
+    outline:2px solid #f8f1e4;
+    outline-offset:-7px;
+    transform:rotate(4deg);
+    box-shadow:0 8px 18px rgba(0,0,0,.22);
+  }
+  .seal span{padding-top:1px}
+
+  /* ---------- Layout ---------- */
+  .shell{
+    position:relative;
+    z-index:1;
+    max-width:1240px;
+    margin:0 auto;
+    padding:0 36px;
+    display:grid;
+    grid-template-columns:250px minmax(0,1fr);
+    gap:48px;
+  }
+  .side{padding:40px 0}
+  .side-inner{position:sticky;top:28px;max-height:calc(100vh - 56px);overflow:auto;padding-right:6px}
+  .side-inner::-webkit-scrollbar{width:4px}
+  .side-inner::-webkit-scrollbar-thumb{background:#d4ccbb;border-radius:2px}
+  .side-label{
+    margin:0 0 14px 12px;
+    font-size:10.5px;
+    letter-spacing:.24em;
+    color:var(--faint);
+  }
+  .toc{display:grid;gap:1px}
+  .toc a{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    padding:7px 12px;
+    border-left:2px solid transparent;
+    color:#5e584b;
+    font-size:13px;
+    line-height:1.45;
+    text-decoration:none;
+    transition:background .18s,color .18s,border-color .18s;
+  }
+  .toc a i{
+    font-style:normal;
+    font-family:var(--serif);
+    font-size:11px;
+    color:#a89e8a;
+    min-width:19px;
+    transition:color .18s;
+  }
+  .toc a:hover{background:rgba(255,253,248,.65);color:var(--ink)}
+  .toc a.active{
+    background:var(--card);
+    border-left-color:var(--red);
+    color:var(--red-deep);
+    font-weight:600;
+  }
+  .toc a.active i{color:var(--red)}
+  .side-note{
+    margin:26px 4px 0;
+    padding:12px 14px;
+    border:1px dashed var(--line);
+    color:var(--faint);
+    font-size:11.5px;
+    line-height:1.7;
+  }
+  .side-note b{color:var(--ink-2);font-weight:600}
+
+  main{
+    min-width:0;
+    padding:40px 0 72px;
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+  }
+  .toc-mobile{display:none}
+
+  /* ---------- Section ---------- */
+  .sec{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:38px 42px 42px;
+    box-shadow:var(--shadow);
+    scroll-margin-top:24px;
+  }
+  .sec-head{
+    display:flex;
+    align-items:flex-end;
+    gap:16px;
+    padding-bottom:14px;
+    margin-bottom:24px;
+    border-bottom:1px solid var(--ink);
+  }
+  .sec-no{
+    font-family:var(--serif);
+    font-size:30px;
+    font-weight:600;
+    line-height:1;
+    color:var(--red);
+    letter-spacing:.02em;
+  }
+  .sec h2{
+    margin:0;
+    font-family:var(--serif);
+    font-size:25px;
+    font-weight:600;
+    letter-spacing:.03em;
+    line-height:1.25;
+  }
+  .sec-sub{
+    margin-left:auto;
+    padding-bottom:3px;
+    color:var(--faint);
+    font-size:11.5px;
+    letter-spacing:.06em;
+    white-space:nowrap;
+  }
+  .sec h3{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:32px 0 10px;
+    font-family:var(--serif);
+    font-size:17.5px;
+    font-weight:600;
+    letter-spacing:.02em;
+  }
+  .sec h3::before{
+    content:"";
+    width:16px;height:2px;
+    background:var(--red);
+    flex:none;
+  }
+  .sec h3:first-of-type{margin-top:10px}
+  p{margin:0 0 12px}
+  .sec p:last-child{margin-bottom:0}
+  ul,ol{margin:0 0 14px;padding-left:1.35em}
+  li{margin:5px 0}
+  li::marker{color:var(--bronze)}
+  strong{font-weight:650;color:#24221c}
+  .small{font-size:13px;color:var(--muted)}
+  .nowrap{white-space:nowrap}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ---------- UI labels ---------- */
+  .ui{
+    display:inline-flex;
+    align-items:center;
+    padding:0 7px;
+    border:1px solid #c9c1b1;
+    border-bottom-width:2px;
+    border-radius:3px;
+    background:var(--card-strong);
+    color:#33302a;
+    font:600 12.5px/20px var(--sans);
+    white-space:nowrap;
+  }
+  .ui.primary{background:var(--blue);border-color:#0848c9;color:#fff}
+  .ui.danger{background:#fff;border-color:#d9a9a1;color:var(--red-deep)}
+  .tag{
+    display:inline-block;
+    padding:0 7px;
+    border:1px solid;
+    border-radius:2px;
+    font:600 11px/19px var(--sans);
+    letter-spacing:.02em;
+    white-space:nowrap;
+  }
+  .tag.red{color:var(--red-deep);border-color:#d9b1a8;background:var(--red-soft)}
+  .tag.grey{color:#6f6a5d;border-color:#d5cdbd;background:#f1ece1}
+  .tag.green{color:#2f5a41;border-color:#bed4c5;background:var(--green-soft)}
+  .tag.orange{color:#8a5a19;border-color:#e0c79a;background:#f9efdb}
+  .tag.blue{color:#1d4ed8;border-color:#c8d7f7;background:var(--blue-soft)}
+
+  /* ---------- Notes ---------- */
+  .note{
+    display:flex;
+    gap:12px;
+    margin:16px 0;
+    padding:12px 16px;
+    border-left:3px solid var(--blue);
+    background:#f3f6fd;
+    color:#3d4759;
+    font-size:13.5px;
+    line-height:1.75;
+  }
+  .note .lb{
+    flex:none;
+    font-weight:700;
+    color:var(--blue);
+    letter-spacing:.06em;
+  }
+  .note.warn{border-left-color:var(--amber);background:var(--amber-soft);color:#5f4a1e}
+  .note.warn .lb{color:var(--amber)}
+  .note.rule{border-left-color:var(--green);background:var(--green-soft);color:#2f4c3a}
+  .note.rule .lb{color:var(--green)}
+  .note.plain{border-left-color:var(--bronze);background:#f7f2e7;color:#574a33}
+  .note.plain .lb{color:var(--bronze)}
+
+  /* ---------- Flow cards ---------- */
+  .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 6px}
+  .flow-card{
+    position:relative;
+    padding:20px 18px 18px;
+    background:var(--card-strong);
+    border:1px solid var(--line);
+    border-top:3px solid var(--red);
+  }
+  .flow-card .no{
+    font-family:var(--serif);
+    font-size:30px;
+    color:#cec4ad;
+    line-height:1;
+    margin-bottom:10px;
+  }
+  .flow-card h4{margin:0 0 4px;font-size:14.5px;font-weight:650}
+  .flow-card p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.7}
+
+  /* ---------- Timeline ---------- */
+  .timeline{display:grid;margin:10px 0 4px}
+  .tl{
+    position:relative;
+    display:grid;
+    grid-template-columns:34px 1fr;
+    gap:16px;
+    padding-bottom:24px;
+  }
+  .tl:last-child{padding-bottom:0}
+  .tl:not(:last-child)::before{
+    content:"";
+    position:absolute;
+    left:16px;top:36px;bottom:0;
+    width:1px;
+    background:linear-gradient(var(--line),var(--line-soft));
+  }
+  .tl-no{
+    width:34px;height:34px;
+    display:grid;place-items:center;
+    border-radius:50%;
+    background:var(--card-strong);
+    border:1px solid var(--red);
+    color:var(--red-deep);
+    font-family:var(--serif);
+    font-size:15px;
+    font-weight:600;
+    z-index:1;
+  }
+  .tl-title{margin:4px 0 3px;font-size:14.5px;font-weight:650;line-height:1.5}
+  .tl-body{font-size:13.5px;color:#4a463c;line-height:1.78}
+  .tl-body p{margin:0 0 6px}
+  .tl-body p:last-child{margin-bottom:0}
+
+  /* ---------- Tables ---------- */
+  .tbl-wrap{
+    margin:16px 0;
+    border:1px solid var(--line);
+    background:var(--card-strong);
+    overflow:auto;
+  }
+  table{
+    width:100%;
+    min-width:540px;
+    border-collapse:collapse;
+    font-size:13.5px;
+    line-height:1.65;
+  }
+  th{
+    padding:10px 14px;
+    background:#f0ebdf;
+    border-bottom:1px solid var(--line);
+    color:#4a463c;
+    font-family:var(--serif);
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-align:left;
+    white-space:nowrap;
+  }
+  td{
+    padding:10px 14px;
+    border-bottom:1px solid var(--line-soft);
+    vertical-align:top;
+  }
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover td{background:#fdfbf5}
+  td .ui{margin:1px 0}
+
+  /* ---------- Mini mock ---------- */
+  .mock{
+    margin:16px 0;
+    border:1px solid var(--line);
+    border-radius:5px;
+    overflow:hidden;
+    background:#fff;
+    box-shadow:0 22px 44px -34px rgba(28,27,23,.4);
+  }
+  .mock-bar{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    padding:11px 15px;
+    border-bottom:1px solid #eceef2;
+    background:#fff;
+  }
+  .mock-logo{
+    width:22px;height:22px;
+    display:grid;place-items:center;
+    border-radius:6px;
+    background:var(--blue);
+    color:#fff;
+    font-size:10px;
+    font-weight:700;
+  }
+  .mock-title{font-size:12px;font-weight:700;color:#24262b}
+  .mock-pill{
+    padding:2px 10px;
+    border:1px solid #dfe3ea;
+    border-radius:6px;
+    background:#fff;
+    color:#4b5261;
+    font-size:11px;
+    line-height:18px;
+    white-space:nowrap;
+  }
+  .mock-pill::after{content:" ▾";color:#9aa1ad;font-size:9px}
+  .mock-spacer{flex:1}
+  .mock-btn{
+    padding:2px 9px;
+    border:1px solid #dfe3ea;
+    border-radius:6px;
+    background:#fff;
+    color:#4b5261;
+    font-size:11px;
+    line-height:18px;
+  }
+  .mock-nav{
+    display:flex;
+    gap:2px;
+    flex-wrap:wrap;
+    padding:7px 12px;
+    border-bottom:1px solid #f0f2f6;
+    background:#fff;
+    font-size:11.5px;
+    color:#5b6270;
+  }
+  .mock-nav span{padding:3px 11px;border-radius:6px}
+  .mock-nav .on{background:var(--blue-soft);color:#0a47d6;font-weight:600}
+  .mock-cap{
+    padding:8px 15px;
+    border-top:1px solid #f0f2f6;
+    background:#fafbfc;
+    color:#8a90a0;
+    font-size:11px;
+  }
+
+  /* ---------- Legend ---------- */
+  .legend{display:flex;flex-wrap:wrap;gap:18px;margin:12px 0;font-size:12.5px;color:#4a463c}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sq{width:16px;height:16px;border-radius:3px;display:inline-block;flex:none}
+  .sq.on{background:var(--red)}
+  .sq.off{background:#fff;border:1.5px solid #c9c1b1}
+  .sq.mute{background:#d8d1c2}
+
+  /* ---------- Formula ---------- */
+  .formula{
+    margin:16px 0;
+    padding:16px 18px;
+    background:#1c1b17;
+    color:#eee7d7;
+    border-radius:3px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    line-height:2;
+    overflow:auto;
+  }
+  .formula b{color:#e2b38a;font-weight:600}
+  .formula .c{color:#8f8878}
+
+  /* ---------- FAQ ---------- */
+  .faq{display:grid;gap:8px;margin-top:14px}
+  .faq details{
+    border:1px solid var(--line);
+    background:var(--card-strong);
+  }
+  .faq summary{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    padding:12px 16px;
+    cursor:pointer;
+    list-style:none;
+    font-size:14px;
+    font-weight:600;
+    color:#2d2a23;
+  }
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";color:var(--faint);font-weight:400;font-size:18px;line-height:1}
+  .faq details[open] summary::after{content:"–"}
+  .faq details[open] summary{border-bottom:1px solid var(--line-soft)}
+  .faq .a{padding:12px 16px 14px;color:#4a463c;font-size:13.5px;line-height:1.8}
+  .faq .a p{margin:0 0 8px}
+  .faq .a p:last-child{margin-bottom:0}
+
+  /* ---------- Footer ---------- */
+  .foot{
+    margin-top:6px;
+    padding:22px 8px 0;
+    border-top:1px solid var(--line);
+    color:var(--faint);
+    font-size:11.5px;
+    line-height:1.9;
+    display:flex;
+    justify-content:space-between;
+    gap:20px;
+    flex-wrap:wrap;
+  }
+  .foot .mark{font-family:var(--serif);letter-spacing:.12em}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1020px){
+    .shell{grid-template-columns:1fr;gap:0;padding:0 18px}
+    .side{display:none}
+    .toc-mobile{
+      display:block;
+      margin:18px 0 0;
+      border:1px solid var(--line);
+      background:var(--card);
+    }
+    .toc-mobile summary{
+      cursor:pointer;
+      padding:11px 16px;
+      font-size:13px;
+      font-weight:600;
+      list-style:none;
+    }
+    .toc-mobile summary::-webkit-details-marker{display:none}
+    .toc-mobile summary::after{content:"展开";float:right;color:var(--faint);font-weight:400;font-size:11px}
+    .toc-mobile[open] summary::after{content:"收起"}
+    .toc-mobile .toc{padding:0 8px 10px}
+    main{padding-top:14px}
+    .hero-inner{grid-template-columns:1fr;gap:40px;padding:52px 22px 54px}
+    .cover-card{max-width:420px}
+    .hero-spine{display:none}
+    .sec{padding:30px 24px 32px}
+    .sec-sub{display:none}
+    .flow{grid-template-columns:1fr}
+  }
+  @media (max-width:640px){
+    body{font-size:14.5px}
+    .hero h1{font-size:38px}
+    .hero .subtitle{font-size:17px;letter-spacing:.24em}
+    .sec{padding:26px 18px 28px}
+    .sec-no{font-size:24px}
+    .sec h2{font-size:21px}
+    .seal{right:-8px;top:-16px;width:64px;height:64px;font-size:17px}
+    .cover-card{transform:none}
+    .foot{display:block}
+  }
+
+  /* ---------- Print ---------- */
+  @media print{
+    body{background:#fff;font-size:11pt}
+    body::before{display:none}
+    .skip,.side,.toc-mobile,.hero-spine{display:none!important}
+    .hero{background:#fff;color:#000;border-bottom:2px solid #000}
+    .hero::before,.hero::after{display:none}
+    .hero-inner{display:block;max-width:none;padding:18px 0}
+    .hero .lede,.hero .chip,.cover-card{display:none}
+    .hero h1{font-size:26pt}
+    .hero .subtitle{font-size:14pt;color:#333}
+    .hero .eyebrow{color:#666}
+    .shell{display:block;max-width:none;padding:0}
+    main{display:block;padding:0}
+    .sec{box-shadow:none;border:0;border-bottom:1px solid #bbb;border-radius:0;padding:18px 0;break-inside:auto}
+    .sec-head{border-bottom-color:#000}
+    .sec h2{font-size:17pt}
+    .sec h3{font-size:12.5pt;break-after:avoid}
+    .tbl-wrap,.note,.flow-card,.mock{break-inside:avoid}
+    .faq details{break-inside:avoid}
+    .faq details:not([open]) .a{display:block}
+    a{color:inherit;text-decoration:none}
+    .foot{border-top-color:#999}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="hero">
+  <div class="hero-spine" aria-hidden="true">三国志·战略版 · 同盟管理</div>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">User Manual · 同盟考勤统计</p>
+      <h1>三战考勤工具</h1>
+      <p class="subtitle">用户使用手册</p>
+      <p class="lede">上传两份游戏导出的「同盟统计」CSV，工具按战功增量自动判定出勤，汇总成员、门阀与全盟数据，并生成可直接发群的 PNG 长图或 Excel。</p>
+      <div class="meta-row">
+        <span class="chip accent">版本 0.1.0</span>
+        <span class="chip">Windows · macOS</span>
+        <span class="chip">本地存储 · 无需账号</span>
+        <span class="chip">更新 2026-11-30</span>
+      </div>
+    </div>
+    <aside class="cover-card" aria-label="考勤概览界面示意，数据为示例">
+      <div class="cover-kicker"><span>考勤概览</span></div>
+      <div class="cover-rate">86.4<span>%</span></div>
+      <div class="cover-caption">全盟出勤率 · 示例数据</div>
+      <div class="cover-stats">
+        <div><b>242</b><span>应勤人数</span></div>
+        <div><b>209</b><span>出勤</span></div>
+        <div><b>33</b><span>缺勤</span></div>
+      </div>
+      <div class="cover-bars">
+        <div class="cb-row"><span>甲门阀</span><i><b style="width:92%"></b></i><em>92%</em></div>
+        <div class="cb-row"><span>乙门阀</span><i><b style="width:86%"></b></i><em>86%</em></div>
+        <div class="cb-row"><span>丙门阀</span><i><b style="width:71%"></b></i><em>71%</em></div>
+      </div>
+      <div class="seal" aria-hidden="true"><span>考</span><span>勤</span><span>手</span><span>册</span></div>
+    </aside>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="side" aria-label="手册目录">
+    <div class="side-inner">
+      <p class="side-label">本手册目录</p>
+      <nav class="toc">
+        <a href="#intro"><i>00</i>开始之前</a>
+        <a href="#quickstart"><i>01</i>快速上手</a>
+        <a href="#ui"><i>02</i>界面总览</a>
+        <a href="#data"><i>03</i>准备数据</a>
+        <a href="#create"><i>04</i>新建考勤</a>
+        <a href="#result"><i>05</i>看考勤结果</a>
+        <a href="#history"><i>06</i>考勤历史与合并</a>
+        <a href="#stats"><i>07</i>范围统计</a>
+        <a href="#members"><i>08</i>成员档案</a>
+        <a href="#nodes"><i>09</i>阶段节点</a>
+        <a href="#seasons"><i>10</i>同盟与赛季</a>
+        <a href="#export"><i>11</i>导出与分享</a>
+        <a href="#backup"><i>12</i>数据与备份</a>
+        <a href="#faq"><i>13</i>常见问题</a>
+        <a href="#appendix"><i>14</i>口径与术语</a>
+      </nav>
+      <div class="side-note">
+        <b>阅读提示</b><br>
+        文中带边框的短标签表示界面上的按钮或选项，例如 <span class="ui">解析预览</span>、<span class="ui primary">确认生成考勤</span>。
+      </div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <details class="toc-mobile">
+      <summary>本手册目录</summary>
+      <nav class="toc">
+        <a href="#intro"><i>00</i>开始之前</a>
+        <a href="#quickstart"><i>01</i>快速上手</a>
+        <a href="#ui"><i>02</i>界面总览</a>
+        <a href="#data"><i>03</i>准备数据</a>
+        <a href="#create"><i>04</i>新建考勤</a>
+        <a href="#result"><i>05</i>看考勤结果</a>
+        <a href="#history"><i>06</i>考勤历史与合并</a>
+        <a href="#stats"><i>07</i>范围统计</a>
+        <a href="#members"><i>08</i>成员档案</a>
+        <a href="#nodes"><i>09</i>阶段节点</a>
+        <a href="#seasons"><i>10</i>同盟与赛季</a>
+        <a href="#export"><i>11</i>导出与分享</a>
+        <a href="#backup"><i>12</i>数据与备份</a>
+        <a href="#faq"><i>13</i>常见问题</a>
+        <a href="#appendix"><i>14</i>口径与术语</a>
+      </nav>
+    </details>
+
+    <section class="sec" id="intro">
+      <div class="sec-head">
+        <span class="sec-no">00</span>
+        <h2>开始之前</h2>
+        <span class="sec-sub">About this manual</span>
+      </div>
+      <p>这是一份写给同盟管理员的完整操作手册，覆盖从建盟、日常考勤、合并与统计，到成员档案、导出分享和数据备份的全部流程。第一次使用建议按顺序阅读；日常操作可以直接跳到 <a href="#quickstart">01 快速上手</a>。</p>
+      <div class="flow" style="grid-template-columns:repeat(3,1fr)">
+        <div class="flow-card">
+          <div class="no">壹</div>
+          <h4>本地优先</h4>
+          <p>所有数据存放在本机 SQLite，无账号、无云同步，同盟之间数据完全独立。</p>
+        </div>
+        <div class="flow-card">
+          <div class="no">贰</div>
+          <h4>原始留档</h4>
+          <p>每次上传的 CSV 全文保存，统计一律由原始数据现算；删考勤、改忽略名单立即生效。</p>
+        </div>
+        <div class="flow-card">
+          <div class="no">叁</div>
+          <h4>结果可分享</h4>
+          <p>PNG 长图按 750px 手机宽度生成并自动复制，Excel 多工作表适合存档与二次处理。</p>
+        </div>
+      </div>
+      <div class="note plain">
+        <span class="lb">适用版本</span>
+        <div>本手册对应 0.1.0 版。界面文案与流程以该版本为准，后续版本如有调整，以应用内实际界面为准。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="quickstart">
+      <div class="sec-head">
+        <span class="sec-no">01</span>
+        <h2>快速上手</h2>
+        <span class="sec-sub">Three steps</span>
+      </div>
+      <p>整套流程可以概括为三步：先立同盟与赛季，再传两份表，最后看结果并导出。</p>
+      <div class="flow">
+        <div class="flow-card">
+          <div class="no">01</div>
+          <h4>立盟 · 建赛季</h4>
+          <p>首次使用创建同盟，填写赛季名与开始时间。</p>
+        </div>
+        <div class="flow-card">
+          <div class="no">02</div>
+          <h4>上传两份 CSV</h4>
+          <p>游戏内导出「同盟统计」，两份表顺序不限。</p>
+        </div>
+        <div class="flow-card">
+          <div class="no">03</div>
+          <h4>看结果 · 导出</h4>
+          <p>核对出勤，复制缺勤名单，生成长图或 Excel。</p>
+        </div>
+      </div>
+
+      <h3>首次使用</h3>
+      <div class="timeline">
+        <div class="tl">
+          <div class="tl-no">1</div>
+          <div>
+            <div class="tl-title">创建同盟</div>
+            <div class="tl-body"><p>首次启动会进入引导页，输入同盟名后点 <span class="ui primary">创建同盟</span>。也可以在顶部同盟切换器下拉列表底部选择「＋ 创建同盟」。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">2</div>
+          <div>
+            <div class="tl-title">进入第一个赛季</div>
+            <div class="tl-body"><p>在顶部赛季切换器选择「＋ 进入新赛季」，填写赛季名（如 s1、龙舆争衡）与赛季开始时间。系统会自动生成「赛季开始」节点，并把旧赛季归档为只读。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">3</div>
+          <div>
+            <div class="tl-title">上传第一组考勤</div>
+            <div class="tl-body"><p>进入「考勤」页，选择两份 CSV，点 <span class="ui">解析预览</span> 核对成员与时间，再点 <span class="ui primary">确认生成考勤</span>。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">4</div>
+          <div>
+            <div class="tl-title">检查结果并导出</div>
+            <div class="tl-body"><p>在结果页核对全盟出勤率、门阀排名与缺勤名单；按需勾选忽略门阀，然后点 <span class="ui primary">生成 PNG 长图</span> 或 <span class="ui">生成 Excel</span>。</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>初始设置只做一次。之后每次考勤直接从第 3 步开始，新考勤会自动挂到当前最新赛季。</div>
+      </div>
+      <div class="note warn">
+        <span class="lb">注意</span>
+        <div>新赛季的战功总量会重置、名单也会变化，因此新赛季的第一次考勤必须重新上传两份表建立基线，不能沿用上赛季数据。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="ui">
+      <div class="sec-head">
+        <span class="sec-no">02</span>
+        <h2>界面总览</h2>
+        <span class="sec-sub">Layout & navigation</span>
+      </div>
+      <p>应用由固定的顶部栏和五个功能页组成。顶部栏负责同盟、赛季切换与数据备份；功能页负责日常操作。</p>
+
+      <div class="mock" role="img" aria-label="顶部栏与导航界面示意">
+        <div class="mock-bar">
+          <span class="mock-logo">勤</span>
+          <span class="mock-title">三战考勤工具</span>
+          <span class="mock-pill">我的同盟</span>
+          <span class="mock-pill">s1</span>
+          <span class="mock-spacer"></span>
+          <span class="mock-btn">备份数据</span>
+        </div>
+        <div class="mock-nav">
+          <span class="on">考勤</span><span>统计</span><span>成员</span><span>节点</span><span>管理</span>
+        </div>
+        <div class="mock-cap">顶部栏与导航示意。实际界面以当前版本为准。</div>
+      </div>
+
+      <h3>顶部栏</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:150px">区域</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr><td><strong>同盟切换器</strong></td><td>切换当前同盟。下拉列表底部提供「＋ 创建同盟」。上次选择的同盟会被记住，下次启动默认选中。</td></tr>
+            <tr><td><strong>赛季切换器</strong></td><td>切换当前同盟下的赛季。归档赛季名称后带「（归档）」；下拉列表底部提供「＋ 进入新赛季」。</td></tr>
+            <tr><td><span class="tag grey">归档只读</span></td><td>当前赛季已归档时出现在赛季切换器旁，提示该赛季不可修改。</td></tr>
+            <tr><td><strong>备份数据</strong></td><td>把整个数据库导出为一份 <code>.db</code> 副本，用于换机或防丢，详见 <a href="#backup">12 数据与备份</a>。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>五个功能页</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:90px">页面</th><th>主要内容</th></tr></thead>
+          <tbody>
+            <tr><td><strong>考勤</strong></td><td>上传两份 CSV、解析预览、生成考勤。归档赛季会显示只读提示。</td></tr>
+            <tr><td><strong>统计</strong></td><td>按时间范围或节点范围查询汇总数据，并管理考勤历史（查看、删除、合并、解除合并）。</td></tr>
+            <tr><td><strong>成员</strong></td><td>成员档案、出勤历史、历次历史快照与「改名合并」。</td></tr>
+            <tr><td><strong>节点</strong></td><td>维护赛季内的阶段节点，如「中期结算」「宣布停战」。</td></tr>
+            <tr><td><strong>管理</strong></td><td>集中改名与删除同盟、赛季。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>考勤结果页和统计结果不是独立的导航项：它们从「考勤」或「统计」打开，点右上角 <span class="ui">×</span> 关闭后返回来源页。</div>
+      </div>
+      <p class="small">所有界面与导出文件中的时间统一显示为 <code>YYYY-MM-DD HH:mm:ss</code>，例如 <span class="nowrap">2026-11-27 08:52:05</span>。</p>
+    </section>
+
+    <section class="sec" id="data">
+      <div class="sec-head">
+        <span class="sec-no">03</span>
+        <h2>准备数据</h2>
+        <span class="sec-sub">Game exports</span>
+      </div>
+      <p>一次考勤需要两份「同盟统计」快照：一份较早、一份较晚。两份表的导出时间构成这次考勤的时间区间，工具根据同一昵称在两份表中的「战功总量」差值判断是否出勤。</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:110px">项目</th><th>要求</th></tr></thead>
+          <tbody>
+            <tr><td><strong>文件来源</strong></td><td>游戏内「同盟统计」导出，保持原始内容，不要手工改表。</td></tr>
+            <tr><td><strong>文件格式</strong></td><td><code>.csv</code>，固定 14 列，表头名称与顺序必须与游戏导出一致。</td></tr>
+            <tr><td><strong>编码</strong></td><td>UTF-8（可带 BOM）或 GBK 均可识别。</td></tr>
+            <tr><td><strong>文件名</strong></td><td>必须包含导出时间，如 <code>同盟统计2026年11月27日08时52分05秒.csv</code>。系统据此自动判定先后。</td></tr>
+            <tr><td><strong>两份关系</strong></td><td>较早文件 → 较晚文件即本次考勤区间；上传时选择顺序不限。</td></tr>
+            <tr><td><strong>成员识别</strong></td><td>以游戏昵称为唯一标识，两份表按昵称匹配。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>14 列固定表头</h3>
+      <div class="formula"><span class="c"># 每一份「同盟统计」CSV 的表头</span><br>成员 / 同盟贡献排行 / 本服贡献排行 / 贡献本周 / 战功本周 / 助攻本周 / 捐献本周<br>贡献总量 / <b>战功总量</b> / 助攻总量 / 捐献总量 / 势力值 / 所属势力 / 门阀</div>
+      <p class="small">表头名称或列数不符会直接报错，不会静默丢数据。判定出勤只用到其中的「成员」「战功总量」「门阀」，其余字段仍会随成员快照完整留档。</p>
+      <div class="note warn">
+        <span class="lb">注意</span>
+        <div>不要用 Excel 或表格软件打开后另存，可能改变编码、日期格式或表头。直接使用游戏导出的原始文件最稳妥。</div>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>文件名时间解析失败不影响继续：预览页会提示，并允许手动指定两份表的时间。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="create">
+      <div class="sec-head">
+        <span class="sec-no">04</span>
+        <h2>新建考勤</h2>
+        <span class="sec-sub">Upload & preview</span>
+      </div>
+      <p>考勤入口固定在左侧导航「考勤」页。当前赛季必须是最新赛季才能新建考勤；若切换到了归档赛季，页面会提示只读。</p>
+      <div class="timeline">
+        <div class="tl">
+          <div class="tl-no">1</div>
+          <div>
+            <div class="tl-title">选择两份 CSV</div>
+            <div class="tl-body"><p>点击「第 1 份」「第 2 份」两个上传区分别选择文件。两份文件的选择顺序不限，系统会按文件名中的导出时间自动判定较早与较晚；已选文件点击后可重新选择。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">2</div>
+          <div>
+            <div class="tl-title">解析预览</div>
+            <div class="tl-body"><p>点 <span class="ui">解析预览</span>，页面会展示两份表的时间、共同成员数、新增名单与退盟名单，并给出本次考勤的时间区间。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">3</div>
+          <div>
+            <div class="tl-title">核对时间</div>
+            <div class="tl-body"><p>时间默认从文件名解析。解析失败或需要修正时，用时间选择器手动指定两份表的时间；修改后系统会按新时间重新判定先后。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">4</div>
+          <div>
+            <div class="tl-title">确认生成</div>
+            <div class="tl-body"><p>点 <span class="ui primary">确认生成考勤</span>。若已存在相同时间区间的考勤，会弹出「重复考勤」确认；确认后生成考勤并进入结果页。</p></div>
+          </div>
+        </div>
+      </div>
+
+      <h3>预览里的三项名单</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:150px">字段</th><th>含义</th><th style="width:170px">本次统计</th></tr></thead>
+          <tbody>
+            <tr><td><strong>共同成员</strong></td><td>两份表中都出现的成员数量，是出勤判定的基数。</td><td>参与出勤 / 缺勤判定</td></tr>
+            <tr><td><strong>新增（不计本次）</strong></td><td>只在较晚那份表里出现的成员。</td><td>自动建档，不计出勤、不计缺勤</td></tr>
+            <tr><td><strong>退盟（剔除）</strong></td><td>只在较早那份表里出现的成员。</td><td>本次剔除，不计缺勤</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note plain">
+        <span class="lb">重复考勤</span>
+        <div>相同时间区间的考勤可能来自补录或重复操作。确认弹窗会提示已存在记录，你可以取消后先去「统计 → 考勤历史」查看，避免同一时间段被统计两次。</div>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>当前同盟还没有赛季时，考勤页会提示先在顶部赛季切换器选择「＋ 进入新赛季」。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="result">
+      <div class="sec-head">
+        <span class="sec-no">05</span>
+        <h2>看考勤结果</h2>
+        <span class="sec-sub">Single attendance report</span>
+      </div>
+      <p>生成考勤后自动进入结果页。页面按「概览 → 忽略门阀 → 排名 → 缺勤名单」从上到下排列，尽量用数据本身说话。</p>
+
+      <h3>概览卡</h3>
+      <p>顶部显示本次考勤的<strong>全盟出勤率</strong>，以及应勤人数、出勤人数、缺勤人数和考勤时间区间。若这是一次合并考勤，时间区间下方会注明「合并 N 份考勤」。</p>
+
+      <h3>忽略门阀</h3>
+      <p>忽略门阀是<strong>考勤级设置</strong>，只影响本次统计与导出，不改动原始数据：</p>
+      <ul>
+        <li>勾选后，该门阀不出现在本次的门阀统计和缺勤名单中，也不计入全盟出勤率。</li>
+        <li>该门阀成员本次不计出勤、不计缺勤，也不计入应参与次数。</li>
+        <li>取消勾选立即恢复。设置随本次考勤保存，下次新建考勤默认沿用本同盟上一次的勾选。</li>
+        <li>归档赛季、以及合并组的单份子行只读，不能调整忽略名单。</li>
+      </ul>
+
+      <h3>两张门阀排名</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:160px">图表</th><th>排序与口径</th></tr></thead>
+          <tbody>
+            <tr><td><strong>门阀出勤率</strong></td><td>按出勤率从高到低排列，行内标注该门阀的出勤人数 / 应勤人数。</td></tr>
+            <tr><td><strong>门阀新增战功</strong></td><td>按平均增加战功从高到低排列。只统计本次出勤成员的战功增量，缺勤者不计入平均。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>缺勤名单</h3>
+      <p>缺勤成员按门阀分组成卡片，缺勤人数多的门阀排在前面；「无门阀」作为独立分组展示。卡片抬头显示缺勤人数与该门阀出勤率，成员以名字标签列出。</p>
+      <p>每张卡片右下角的复制按钮会按卡片内的展示顺序，把缺勤成员拼成 <code>@昵称、@昵称、…</code> 复制到剪贴板，可直接粘贴到微信或 QQ 群。PNG 长图中的缺勤名单只展示、不带复制按钮。</p>
+
+      <h3>新增与退盟</h3>
+      <p>若本次存在新增或退盟成员，名单会以小字脚注附在缺勤名单下方；不存在时不展示。</p>
+
+      <div class="note rule">
+        <span class="lb">判定规则</span>
+        <div>同一昵称在较晚表的「战功总量」减去较早表的「战功总量」，差值大于 0 即出勤，否则缺勤。门阀归属按考勤当时的表格快照计算，成员之后换门阀，历史出勤仍留在原门阀。</div>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>结果是按原始快照实时计算的。删除本次考勤或调整忽略门阀后，相关统计会自动回滚或更新，不需要手动刷新缓存。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="history">
+      <div class="sec-head">
+        <span class="sec-no">06</span>
+        <h2>考勤历史与合并</h2>
+        <span class="sec-sub">Merge consecutive attendances</span>
+      </div>
+      <p>战况激烈、一天做多份考勤时，部分成员可能因补兵不及无法每一波都出勤。把连续几份考勤合并成一个统计单元，可以避免单波缺席被单独计为缺勤。</p>
+      <div class="note plain">
+        <span class="lb">入口</span>
+        <div>考勤历史位于「统计」页底部。每行代表一次考勤；合并后的单元占一行，并注明「合并 N 份」。</div>
+      </div>
+
+      <h3>合并操作</h3>
+      <div class="timeline">
+        <div class="tl">
+          <div class="tl-no">1</div>
+          <div>
+            <div class="tl-title">进入选择模式</div>
+            <div class="tl-body"><p>点 <span class="ui">合并考勤</span>，列表出现多选框。考勤单元少于 2 个时该按钮不可点。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">2</div>
+          <div>
+            <div class="tl-title">勾选连续考勤</div>
+            <div class="tl-body"><p>勾选至少 2 项。合并组要么整体选中要么不选，组内单份子行不可勾选。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">3</div>
+          <div>
+            <div class="tl-title">确认合并</div>
+            <div class="tl-body"><p>点 <span class="ui primary">合并（n）</span> 并二次确认。选 <span class="ui">取消</span> 会退出选择模式并清空勾选。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">4</div>
+          <div>
+            <div class="tl-title">查看合并结果</div>
+            <div class="tl-body"><p>合并行显示整体时间区间与「合并 N 份」标签；原各份折叠为子行，标记「已合并·仅展示」。</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="note warn">
+        <span class="lb">连续性</span>
+        <div>按时间排序后，选中的考勤必须相邻，中间不能夹未选中的考勤。选择不连续时会明确报错。已合并的组可以与相邻考勤或合并组再次合并，最终仍按整体首末快照判定。</div>
+      </div>
+
+      <h3>合并单元的判定口径</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:140px">项目</th><th>规则</th></tr></thead>
+          <tbody>
+            <tr><td><strong>出勤判定</strong></td><td>取组内最前一份考勤的较早快照，与最后一份考勤的较晚快照比对「战功总量」，口径同单次出勤。</td></tr>
+            <tr><td><strong>中间快照</strong></td><td>仅留档，不参与判定。</td></tr>
+            <tr><td><strong>时间区间</strong></td><td>首份开始时间 → 末份结束时间。</td></tr>
+            <tr><td><strong>门阀归属</strong></td><td>取末份快照中的门阀。</td></tr>
+            <tr><td><strong>忽略门阀</strong></td><td>取组内最后一份考勤的名单。在合并结果页调整忽略名单，实际更新的是末份考勤。</td></tr>
+            <tr><td><strong>统计计数</strong></td><td>在所有统计口径中，整个合并单元各计 1 次考勤。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>查看、解除与删除</h3>
+      <ul>
+        <li><strong>查看：</strong>合并行打开的是整体结果；子行点「查看」只读展示该份单次结果，不可调整忽略门阀、不可导出。</li>
+        <li><strong>解除合并：</strong>合并行提供 <span class="ui">解除合并</span>，二次确认后拆回原单份，恢复各自独立计入统计。</li>
+        <li><strong>删除：</strong>删除只作用于合并单元，整组软删除。组内单份不能单独删除；要删单份，需先解除合并。</li>
+        <li><strong>归档赛季：</strong>不能合并、解除合并、调整忽略名单或删除，但可以查看历史与结果。</li>
+      </ul>
+    </section>
+    <section class="sec" id="stats">
+      <div class="sec-head">
+        <span class="sec-no">07</span>
+        <h2>范围统计</h2>
+        <span class="sec-sub">Filter by time or nodes</span>
+      </div>
+      <p>「统计」页把多份考勤汇总成一个范围，按时间范围或节点范围筛选，输出全盟出勤率、门阀出勤与成员出勤表。页面底部同时是考勤历史的管理入口。</p>
+
+      <h3>两种筛选方式</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:120px">模式</th><th>选择方式</th><th style="width:180px">适合</th></tr></thead>
+          <tbody>
+            <tr><td><strong>时间范围</strong></td><td>直接选择开始与结束时间。</td><td>精确查看某几天</td></tr>
+            <tr><td><strong>节点范围</strong></td><td>选择起节点与止节点，如「赛季开始 → 中期结算」。</td><td>按赛季阶段查看</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>统计页默认进入<strong>节点范围</strong>模式，并预选「赛季开始 → 当前时间」。节点列表内置「赛季开始」和「当前时间」：后者取点击查询那一刻的时间，适合做「赛季开始 → 现在」这类范围。</p>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>默认范围只是预选，统计仍需要点击 <span class="ui primary">查询</span> 才会计算。</div>
+      </div>
+
+      <h3>哪些考勤会被计入</h3>
+      <p>一次考勤的<strong>整个时间区间</strong>都落在筛选范围内才计入（含边界）。合并单元按整体区间（首份开始 → 末份结束）判断，而不是按组内单份判断。</p>
+
+      <h3>统计结果</h3>
+      <ul>
+        <li><strong>全盟出勤率：</strong>范围内各次考勤出勤率的简单平均，旁边标注考勤次数。</li>
+        <li><strong>门阀出勤：</strong>显示各门阀出勤率（简单平均）与参与考勤次数，按出勤率从高到低排列。</li>
+        <li><strong>成员出勤：</strong>每位成员的应参与次数、出勤次数与出勤率；门阀列支持筛选，出勤率支持排序。</li>
+      </ul>
+      <div class="note plain">
+        <span class="lb">简单平均</span>
+        <div>举例：三次考勤的门阀出勤率分别为 80%、60%、100%，范围出勤率是 80%，而不是把三次的出勤人数与应勤人数加总后再相除。每次考勤按各自的忽略名单参与汇总。</div>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>删除考勤、合并或解除合并后，若页面上已有统计结果，会自动重新计算；调整过忽略门阀后，回到统计页重新点 <span class="ui">查询</span> 即可得到新结果。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="members">
+      <div class="sec-head">
+        <span class="sec-no">08</span>
+        <h2>成员档案</h2>
+        <span class="sec-sub">Profiles & history</span>
+      </div>
+      <p>成员档案归属同盟、跨赛季存在，上传考勤时按昵称自动建档。「成员」页提供搜索、状态筛选、出勤历史、历史快照和改名合并。</p>
+
+      <h3>成员列表</h3>
+      <ul>
+        <li>标题下方可输入昵称搜索；<strong>在盟 / 退盟</strong>筛选位于「状态」列表头。</li>
+        <li>已被合并的旧档案不显示在主列表中。</li>
+        <li>点击成员行，打开该成员的<strong>出勤历史</strong>；点行尾 <span class="ui">档案</span> 查看历次<strong>历史快照</strong>。</li>
+      </ul>
+
+      <h3>出勤历史</h3>
+      <p>出勤历史跟随顶部当前所选赛季，默认最新赛季。历史按考勤时间排序，以方块格子展示：</p>
+      <div class="legend">
+        <span><i class="sq on"></i>出勤</span>
+        <span><i class="sq off"></i>缺勤</span>
+        <span><i class="sq mute"></i>不计</span>
+      </div>
+      <p>把鼠标悬停在格子上会显示该次考勤的时间段与状态原因。合并单元只占 1 格，浮窗会额外注明「含 N 份考勤」。面板顶部同时给出该赛季的出勤率：出勤次数 ÷ 应参与次数。</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:120px">格子状态</th><th>含义</th></tr></thead>
+          <tbody>
+            <tr><td><strong>实心</strong></td><td>出勤。</td></tr>
+            <tr><td><strong>空缺</strong></td><td>缺勤。</td></tr>
+            <tr><td><strong>灰色</strong></td><td>不计，包含：本次新增成员、退盟剔除、所属门阀被忽略、该次未参与考勤。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>历史快照</h3>
+      <p><span class="ui">档案</span> 打开侧边面板，按上传时间列出该成员每一次的完整 14 列数据（门阀、战功总量、贡献总量、本周数据、势力值、排行等），用于回溯任何一次上传时的状态。</p>
+
+      <h3>改名合并</h3>
+      <p>游戏内改名后，用「改名合并」把旧昵称的档案与历史迁移到新昵称：</p>
+      <div class="timeline">
+        <div class="tl">
+          <div class="tl-no">1</div>
+          <div>
+            <div class="tl-title">打开菜单</div>
+            <div class="tl-body"><p>点「成员档案」标题右侧的菜单按钮，选择 <span class="ui">改名合并</span>。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">2</div>
+          <div>
+            <div class="tl-title">选择旧成员与目标成员</div>
+            <div class="tl-body"><p>旧成员是改名前使用的昵称，目标成员是当前使用的新昵称。两个下拉框都支持输入筛选。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">3</div>
+          <div>
+            <div class="tl-title">确认合并</div>
+            <div class="tl-body"><p>点 <span class="ui primary">合并</span> 并二次确认。旧档案的全部历史快照与考勤判定记录会迁移到目标成员，旧档案标记为「已合并」并从列表隐藏。</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="note warn">
+        <span class="lb">不可撤销</span>
+        <div>改名合并会直接迁移档案，确认后无法自动还原。只能合并同一同盟的成员，不能合并到自身，也不能选择一个已被合并的档案作为目标。该操作作用于全同盟档案，与当前所选赛季无关。</div>
+      </div>
+      <div class="note plain">
+        <span class="lb">别混淆</span>
+        <div>「改名合并」处理的是<strong>成员身份</strong>，历史数据跟随新昵称；「考勤合并」处理的是<strong>多份考勤</strong>，把它们合并成一个统计单元。两者互不替代。</div>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>成员出勤历史由原始数据现算。离开成员页后缓存失效，重新进入即可看到最新结果。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="nodes">
+      <div class="sec-head">
+        <span class="sec-no">09</span>
+        <h2>阶段节点</h2>
+        <span class="sec-sub">Season markers</span>
+      </div>
+      <p>节点是赛季内的时间标记，用来给统计筛选提供阶段边界。创建赛季时会自动生成内置节点「赛季开始」，其余节点可自由增删改，例如「一阶段结束」「中期结算」「宣布停战」「开放打野」。</p>
+
+      <h3>维护节点</h3>
+      <ul>
+        <li><strong>添加：</strong>在「节点」页输入节点名与时间，点 <span class="ui primary">添加节点</span>。</li>
+        <li><strong>编辑：</strong>点目标节点行的 <span class="ui">编辑</span>，修改后点 <span class="ui primary">保存修改</span>；点 <span class="ui">取消编辑</span> 放弃修改。</li>
+        <li><strong>删除：</strong>点 <span class="ui danger">删除</span> 并确认。内置的「赛季开始」不可编辑、不可删除。</li>
+        <li><strong>归档赛季：</strong>节点只读，不提供添加、编辑、删除操作。</li>
+      </ul>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>「当前时间」是统计筛选里的内置节点，取查询时刻，不需要在节点页维护；它也不会出现在这里的节点表中。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="seasons">
+      <div class="sec-head">
+        <span class="sec-no">10</span>
+        <h2>同盟与赛季</h2>
+        <span class="sec-sub">Alliances & seasons</span>
+      </div>
+
+      <h3>多同盟</h3>
+      <p>可以创建多个同盟，各同盟的成员、赛季、考勤数据完全独立。顶部同盟切换器负责切换当前同盟，上次选择会被记住；切换同盟后会自动选中该同盟的最新赛季。</p>
+      <p>同盟名不能为空，且不能与已有同盟重名。创建入口在引导页或同盟切换器下拉底部。</p>
+
+      <h3>进入新赛季</h3>
+      <p>在顶部赛季切换器选择「＋ 进入新赛季」，填写赛季名与开始时间后提交。系统会二次确认并提示：<strong>当前赛季将自动归档为只读，新赛季需要重新上传两份表建立基线</strong>。确认后自动切换到新赛季。</p>
+      <p>每次启动默认选中当前同盟的最新赛季。旧赛季归档后仍可查看、筛选和导出，但不能修改数据。</p>
+
+      <h3>归档赛季能做什么</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>操作</th><th style="width:110px">最新赛季</th><th style="width:110px">归档赛季</th></tr></thead>
+          <tbody>
+            <tr><td>查看考勤结果、范围统计、成员出勤历史</td><td>可</td><td>可</td></tr>
+            <tr><td>筛选，导出 PNG / Excel</td><td>可</td><td>可</td></tr>
+            <tr><td>新建考勤</td><td>可</td><td>不可</td></tr>
+            <tr><td>删除考勤、合并、解除合并</td><td>可</td><td>不可</td></tr>
+            <tr><td>调整忽略门阀</td><td>可</td><td>不可</td></tr>
+            <tr><td>增删改阶段节点</td><td>可</td><td>不可</td></tr>
+            <tr><td>在管理页改名、删除</td><td>可</td><td>可</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>管理页</h3>
+      <p>「管理」页集中处理改名与删除，分为同盟、赛季两个区块：</p>
+      <ul>
+        <li><strong>同盟表：</strong>名称、赛季数、成员数（不含已合并档案），当前同盟有「当前」标识。</li>
+        <li><strong>赛季表：</strong>名称、开始时间、最新 / 归档状态、考勤次数（不含已删除考勤），当前赛季有「当前」标识。</li>
+        <li><strong>改名：</strong>即时生效，顶部切换器、统计、导出等位置同步更新；名称不能为空，同盟名不可重复。</li>
+        <li><strong>删除：</strong>弹窗会展示将删除的数据概况，必须手动输入名称确认，确认后不可恢复。</li>
+      </ul>
+      <div class="note warn">
+        <span class="lb">删除范围</span>
+        <div>删除同盟会级联删除其下全部赛季、阶段节点、考勤记录（含此前已删除的留档）、原始 CSV、成员快照与成员档案；删除赛季会删除该赛季的节点、考勤记录（含已删除的留档）、原始 CSV 与成员快照，但成员档案跨赛季保留。删除前建议先点「备份数据」。</div>
+      </div>
+      <p>删除当前同盟后，会自动切换到剩余第一个同盟；没有剩余同盟时回到创建同盟引导页。删除当前赛季后，自动选中剩余最新赛季；若正在查看被删赛季的结果页，会关闭结果页回到「考勤」页。删除最新赛季后，前一个赛季会恢复为最新，可继续写入。</p>
+    </section>
+
+    <section class="sec" id="export">
+      <div class="sec-head">
+        <span class="sec-no">11</span>
+        <h2>导出与分享</h2>
+        <span class="sec-sub">PNG & Excel</span>
+      </div>
+      <p>结果页与范围统计页都提供两种导出。所有导出都会排除被忽略的门阀，所有时间统一为 <code>YYYY-MM-DD HH:mm:ss</code>。</p>
+
+      <h3>PNG 长图</h3>
+      <div class="timeline">
+        <div class="tl">
+          <div class="tl-no">1</div>
+          <div>
+            <div class="tl-title">生成</div>
+            <div class="tl-body"><p>在结果页或统计结果中点 <span class="ui primary">生成 PNG 长图</span>。图片按 750px 手机宽度生成。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">2</div>
+          <div>
+            <div class="tl-title">预览并复制</div>
+            <div class="tl-body"><p>应用内弹窗展示长图，并自动把图片复制到系统剪贴板，出现「已复制」提示。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">3</div>
+          <div>
+            <div class="tl-title">粘贴分享</div>
+            <div class="tl-body"><p>直接到微信 / QQ 群粘贴发送。弹窗只用于展示与复制，不提供保存文件按钮。</p></div>
+          </div>
+        </div>
+      </div>
+      <p>单次考勤长图包含：页眉（同盟名 · 考勤报告 + 时间区间）→ 全盟概览 → 门阀出勤率与门阀新增战功两张排名 → 按门阀分组的缺勤名单 → 页脚。存在忽略门阀时会在页眉注明。范围统计长图标题为「同盟名 · 三战考勤统计」，内容为全盟出勤率、门阀汇总与成员出勤表。</p>
+
+      <h3>Excel</h3>
+      <p>点 <span class="ui">生成 Excel</span> 后会弹出系统保存对话框，选择位置后导出。工作表结构如下：</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:180px">导出</th><th>工作表</th></tr></thead>
+          <tbody>
+            <tr><td><strong>单次考勤 Excel</strong></td><td>汇总、门阀统计、缺勤名单、成员明细</td></tr>
+            <tr><td><strong>范围统计 Excel</strong></td><td>汇总、门阀统计、成员明细</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="lb">提示</span>
+        <div>归档赛季同样可以导出。合并单元可以正常导出；合并组内的单份子行只读，不提供导出。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="backup">
+      <div class="sec-head">
+        <span class="sec-no">12</span>
+        <h2>数据与备份</h2>
+        <span class="sec-sub">Local-first storage</span>
+      </div>
+      <p>全部数据存放在本机 SQLite 数据库，没有账号、没有云同步。原始 CSV 全文留档，统计由原始数据现算，因此删除考勤、调整忽略名单都会立即反映到结果中。</p>
+
+      <h3>一键备份</h3>
+      <p>点顶部栏右上角的 <span class="ui">备份数据</span>，选择保存位置，即可导出一份数据库副本，默认文件名为 <code>attendance-backup-YYYY-MM-DD.db</code>。换机、重装系统或进行大范围删除前，建议先备份。</p>
+
+      <h3>恢复备份</h3>
+      <p>应用内没有「导入备份」按钮，恢复通过替换数据库文件完成：</p>
+      <div class="timeline">
+        <div class="tl">
+          <div class="tl-no">1</div>
+          <div>
+            <div class="tl-title">关闭应用</div>
+            <div class="tl-body"><p>确保应用完全退出，避免文件被占用或覆盖。</p></div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">2</div>
+          <div>
+            <div class="tl-title">找到数据目录</div>
+            <div class="tl-body">
+              <p>数据库文件名为 <code>attendance.db</code>，默认位置：</p>
+              <p><strong>macOS：</strong><code>~/Library/Application Support/attendance-tools/attendance.db</code><br>
+              <strong>Windows：</strong><code>%APPDATA%\attendance-tools\attendance.db</code></p>
+            </div>
+          </div>
+        </div>
+        <div class="tl">
+          <div class="tl-no">3</div>
+          <div>
+            <div class="tl-title">替换并启动</div>
+            <div class="tl-body"><p>先把原文件复制一份留底，再把备份文件改名为 <code>attendance.db</code> 放入该目录，重新打开应用。</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="note warn">
+        <span class="lb">注意</span>
+        <div>数据库文件请勿用其他软件改写。多台电脑之间不会自动同步；需要共享结果时，请使用 PNG 长图或 Excel。</div>
+      </div>
+    </section>
+
+    <section class="sec" id="faq">
+      <div class="sec-head">
+        <span class="sec-no">13</span>
+        <h2>常见问题</h2>
+        <span class="sec-sub">FAQ</span>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>文件名里没有时间或解析失败，还能做考勤吗？</summary>
+          <div class="a"><p>可以。预览页会提示「文件名时间解析失败」，用时间选择器手动指定两份表的时间即可继续；后续判定先后、重复考勤检查都会使用你填写的时间。</p></div>
+        </details>
+        <details>
+          <summary>两份 CSV 传反了有影响吗？</summary>
+          <div class="a"><p>没有影响。两份表的选择顺序不限，系统按文件名中的导出时间自动判定较早与较晚。如果文件名本身时间不准，在预览页把两个时间手动改成正确的先后即可。</p></div>
+        </details>
+        <details>
+          <summary>提示「表头不符」怎么办？</summary>
+          <div class="a"><p>确认使用的是游戏原样导出的「同盟统计」CSV：固定 14 列，表头名称与顺序不能变。不要用 Excel 打开后另存，可能改变编码或表头。若文件编码异常，重新导出一次通常即可解决。</p></div>
+        </details>
+        <details>
+          <summary>新增成员为什么不算缺勤？</summary>
+          <div class="a"><p>新增成员只出现在较晚那份表中，没有较早快照可以比对战功增量，因此本次既不计出勤也不计缺勤，但会自动建档；从下一次考勤开始正常参与判定。</p></div>
+        </details>
+        <details>
+          <summary>有成员改名了，历史数据怎么办？</summary>
+          <div class="a"><p>到「成员」页，标题右侧菜单选择「改名合并」，把旧昵称的档案迁移到新昵称。旧档案的历史快照与考勤判定会跟随到目标成员，之后统计与出勤历史都按新昵称计算。该操作不可撤销，建议确认昵称无误后再执行。</p></div>
+        </details>
+        <details>
+          <summary>忽略门阀会影响原始数据或其他考勤吗？</summary>
+          <div class="a"><p>不会。忽略只影响本次考勤的统计与导出，原始 CSV 和成员快照仍然完整保留，取消勾选立即恢复。其他考勤按各自的忽略名单计算；下次新建考勤默认沿用你上一次的勾选。合并单元的有效忽略名单取组内最后一份考勤。</p></div>
+        </details>
+        <details>
+          <summary>合并考勤后，原来的单份还能查看或删除吗？</summary>
+          <div class="a"><p>能查看，但不能单独删除。原单份会折叠为合并行的子行，标记「已合并·仅展示」，点「查看」是只读结果，不能调整忽略门阀、不能导出。要删除其中某一份，需先对合并行执行「解除合并」。</p></div>
+        </details>
+        <details>
+          <summary>为什么归档赛季不能修改？</summary>
+          <div class="a"><p>归档是旧赛季的只读状态：可以查看、筛选、导出，也可以在管理页改名或删除，但不能新增 / 删除考勤、不能合并、不能调整忽略门阀、不能增删改节点。需要继续写入时，请切换到最新赛季。</p></div>
+        </details>
+        <details>
+          <summary>删除考勤后能恢复吗？</summary>
+          <div class="a"><p>不能。删除后该次考勤不再参与统计，相关结果自动回滚，但成员档案与历史快照仍会保留。删除前如有顾虑，请先备份数据。</p></div>
+        </details>
+        <details>
+          <summary>换电脑怎么迁移数据？</summary>
+          <div class="a"><p>在原电脑点「备份数据」导出 <code>.db</code> 文件，拷贝到新电脑；关闭应用后，把文件改名为 <code>attendance.db</code> 放入新电脑的数据目录（见 <a href="#backup">12 数据与备份</a>），再启动应用。</p></div>
+        </details>
+        <details>
+          <summary>为什么统计页的出勤率和单次结果页不一样？</summary>
+          <div class="a"><p>单次结果页只看一次考勤；统计页看的是一个范围。范围出勤率是范围内各次考勤率的简单平均，并且只计入整个时间区间都落在范围内的考勤，所以与某一次的结果不同是正常的。</p></div>
+        </details>
+        <details>
+          <summary>为什么成员出勤率和全盟出勤率不一致？</summary>
+          <div class="a"><p>成员出勤率是个人累计：出勤次数 ÷ 应参与次数；全盟出勤率是各次考勤率的简单平均。两者统计对象不同，前者按人累计，后者按场次平均，数值接近但不必相等。</p></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="sec" id="appendix">
+      <div class="sec-head">
+        <span class="sec-no">14</span>
+        <h2>附录：口径与术语</h2>
+        <span class="sec-sub">Reference</span>
+      </div>
+
+      <h3>统计口径速查</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:200px">指标</th><th>口径</th></tr></thead>
+          <tbody>
+            <tr><td><strong>单次出勤判定</strong></td><td>同一昵称「战功总量」后一份 − 前一份 &gt; 0 即出勤，否则缺勤。</td></tr>
+            <tr><td><strong>单次门阀 / 全盟出勤率</strong></td><td>出勤人数 ÷ 应勤人数（均不含被忽略门阀）。</td></tr>
+            <tr><td><strong>范围门阀 / 全盟出勤率</strong></td><td>范围内各次考勤出勤率的简单平均，各次按各自忽略名单计算。</td></tr>
+            <tr><td><strong>成员出勤率</strong></td><td>出勤次数 ÷ 应参与次数；不计场次不计入分母。</td></tr>
+            <tr><td><strong>门阀平均新增战功</strong></td><td>本次出勤成员战功增量的平均值，缺勤者不计入。</td></tr>
+            <tr><td><strong>合并单元</strong></td><td>首末快照判定；所有统计口径中计 1 次考勤；忽略名单取末份；时间区间取首份开始 → 末份结束。</td></tr>
+            <tr><td><strong>范围归属</strong></td><td>考勤的整个时间区间落入筛选范围才计入（含边界）；合并单元按整体区间判断。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>术语表</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:130px">术语</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><strong>门阀</strong></td><td>游戏内的成员分组。「无门阀」表示散人，统计时作为独立分组。</td></tr>
+            <tr><td><strong>应勤 / 应参与</strong></td><td>本次应计入考勤的人数，或范围内某成员应参与的考勤次数。被忽略门阀与不计场次会从分母中排除。</td></tr>
+            <tr><td><strong>忽略门阀</strong></td><td>本次考勤中不参与统计的门阀。只影响该次统计与导出，不影响原始数据。</td></tr>
+            <tr><td><strong>合并单元</strong></td><td>多份连续考勤合并后的一个统计单元，在历史中占一行，统计时计 1 次。</td></tr>
+            <tr><td><strong>阶段节点</strong></td><td>赛季内的时间标记，用于范围统计的起止筛选。</td></tr>
+            <tr><td><strong>基线</strong></td><td>新赛季第一次考勤所需的两份快照。新赛季战功总量重置，必须重新建立。</td></tr>
+            <tr><td><strong>归档</strong></td><td>旧赛季的只读状态：可查看、筛选、导出，不可写入。</td></tr>
+            <tr><td><strong>快照</strong></td><td>每次上传表格中单个成员的 14 列记录，按成员留档，数据跟人走。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note rule">
+        <span class="lb">数据原则</span>
+        <div>统计永远由原始数据现算，不存统计结果。删除考勤、调整忽略名单、合并或解除合并之后，结果自动按新数据重算——这正是结果可以反复核对、不会和原始表脱节的原因。</div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span class="mark">三战考勤工具 · 用户使用手册</span>
+      <span>版本 0.1.0 · 2026-11-30 · 适用于 Windows / macOS</span>
+      <span>界面与文案以应用实际版本为准</span>
+    </footer>
+  </main>
+</div>
+
+<script>
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+    var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+    if (!secs.length) return;
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var mark = window.scrollY + Math.min(180, window.innerHeight * 0.25);
+      var idx = 0;
+      for (var i = 0; i < secs.length; i++) {
+        if (secs[i].getBoundingClientRect().top + window.scrollY <= mark) idx = i;
+      }
+      links.forEach(function (a, i) { a.classList.toggle('active', i === idx); });
+    }
+    function onScroll() {
+      if (!ticking) { ticking = true; window.requestAnimationFrame(update); }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
+    window.addEventListener('beforeprint', function () {
+      document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+    });
+  })();
+</script>
+</body>
+</html>
