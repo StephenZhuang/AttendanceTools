@@ -110,7 +110,7 @@ export interface Api {
   getMemberSnapshots(memberId: number): SnapshotRow[]
   mergeMembers(oldId: number, targetId: number): void
   getRangeStats(seasonId: number, range: TimeRange): RangeStats
-  savePng(dataUrl: string, defaultName: string): Promise<string | null>
+  copyPng(dataUrl: string): void
   exportAttendanceExcel(attendanceId: number, ignored: string[]): Promise<string | null>
   exportRangeExcel(seasonId: number, range: TimeRange, label: string): Promise<string | null>
   backupDatabase(): Promise<string | null>

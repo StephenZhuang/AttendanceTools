@@ -12,13 +12,14 @@ interface Props {
   seasonId: number
   seasonStartTime: string
   isLatest: boolean
+  allianceName: string
   onView: (attendanceId: number) => void
 }
 
 // 「当前时间」内置节点的哨兵值：查询时才解析为实际时刻
 const NOW_NODE = '__now__'
 
-export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView }: Props): JSX.Element {
+export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianceName, onView }: Props): JSX.Element {
   const [mode, setMode] = useState<'time' | 'node'>('node')
   const [timeRange, setTimeRange] = useState<TimeRange | null>(null)
   const [nodeStart, setNodeStart] = useState<string | null>(seasonStartTime)
@@ -28,6 +29,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
   const [stats, setStats] = useState<RangeStats | null>(null)
   const [label, setLabel] = useState('')
   const [queriedRange, setQueriedRange] = useState<TimeRange | null>(null)
+  const [pngUrl, setPngUrl] = useState<string | null>(null)
   const exportRef = useRef<HTMLDivElement>(null)
   const seq = useRef(0)
 
@@ -106,8 +108,9 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
     if (!stats) return
     try {
       const dataUrl = await toPng(exportRef.current!, { pixelRatio: 2, backgroundColor: '#ffffff' })
-      const file = await api.savePng(dataUrl, `统计_${label.replace(/:/g, '-')}.png`)
-      if (file) Toast.success(`已导出 ${file}`)
+      setPngUrl(dataUrl)
+      await api.copyPng(dataUrl)
+      Toast.success('已复制')
     } catch (e) {
       Toast.error((e as Error).message)
     }
@@ -172,11 +175,17 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
               <Button theme="solid" icon={<IconFile />} onClick={exportExcel}>生成 Excel</Button>
             </div>
           </Panel>
-          <div ref={exportRef} style={{ position: 'fixed', left: -10000, top: 0 }}>
-            <ExportView model={{ kind: 'range', title: '三战考勤统计', subtitle: label, stats }} />
+          <div style={{ position: 'fixed', left: -10000, top: 0 }}>
+            <div ref={exportRef}>
+              <ExportView model={{ kind: 'range', title: allianceName ? `${allianceName} · 三战考勤统计` : '三战考勤统计', subtitle: label, stats }} />
+            </div>
           </div>
         </>
       )}
+      <Modal title="统计长图" visible={pngUrl !== null} onCancel={() => setPngUrl(null)} footer={null} width={620}
+        bodyStyle={{ maxHeight: '72vh', overflow: 'auto' }}>
+        {pngUrl && <img src={pngUrl} alt="统计长图" style={{ width: '100%', display: 'block', borderRadius: 8 }} />}
+      </Modal>
       <Panel delay={stats ? 180 : 60}>
         <PanelTitle icon={<IconClock />} tint="amber">考勤历史</PanelTitle>
         <Table rowKey="id" pagination={false} dataSource={history} columns={[

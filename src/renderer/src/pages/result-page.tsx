@@ -1,5 +1,5 @@
 import { IconDownload, IconFile, IconHistogram, IconStar, IconUserGroup } from '@douyinfe/semi-icons'
-import { Button, CheckboxGroup, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui'
+import { Button, CheckboxGroup, Modal, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui'
 import { toPng } from 'html-to-image'
 import { useEffect, useRef, useState } from 'react'
 import { aggregateAttendance } from '../../../core/stats'
@@ -12,11 +12,12 @@ import ExportView from '../components/export-view'
 import RankRows from '../components/rank-rows'
 import { HeroRate, Panel, PanelTitle } from '../components/ui'
 
-interface Props { attendanceId: number; seasonId: number; isLatest: boolean }
+interface Props { attendanceId: number; seasonId: number; isLatest: boolean; allianceName: string }
 
-export default function ResultPage({ attendanceId, seasonId, isLatest }: Props): JSX.Element {
+export default function ResultPage({ attendanceId, seasonId, isLatest, allianceName }: Props): JSX.Element {
   const [detail, setDetail] = useState<AttendanceDetail | null>(null)
   const [ignored, setIgnored] = useState<string[]>([])
+  const [pngUrl, setPngUrl] = useState<string | null>(null)
   const exportRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   const allFactions = [...new Set(detail.results.map(r => r.faction))]
   const subtitle = `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}`
   const absenteeFactions = sortedAbsenteeFactions(stats.factions)
-  const model = { kind: 'attendance' as const, title: '考勤报告', subtitle, ignored, stats }
+  const model = { kind: 'attendance' as const, title: allianceName ? `${allianceName} · 考勤报告` : '考勤报告', subtitle, ignored, stats }
 
   const toggle = async (list: string[]): Promise<void> => {
     const prev = ignored
@@ -47,8 +48,9 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   const exportPng = async (): Promise<void> => {
     try {
       const dataUrl = await toPng(exportRef.current!, { pixelRatio: 2, backgroundColor: '#ffffff' })
-      const file = await api.savePng(dataUrl, `考勤_${formatDisplay(detail.meta.startTime).slice(0, 10)}.png`)
-      if (file) Toast.success(`已导出 ${file}`)
+      setPngUrl(dataUrl)
+      await api.copyPng(dataUrl)
+      Toast.success('已复制')
     } catch (e) {
       Toast.error((e as Error).message)
     }
@@ -109,9 +111,15 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
           </div>
         )}
       </Panel>
-      <div ref={exportRef} style={{ position: 'fixed', left: -10000, top: 0 }}>
-        <ExportView model={model} />
+      <div style={{ position: 'fixed', left: -10000, top: 0 }}>
+        <div ref={exportRef}>
+          <ExportView model={model} />
+        </div>
       </div>
+      <Modal title="考勤长图" visible={pngUrl !== null} onCancel={() => setPngUrl(null)} footer={null} width={620}
+        bodyStyle={{ maxHeight: '72vh', overflow: 'auto' }}>
+        {pngUrl && <img src={pngUrl} alt="考勤长图" style={{ width: '100%', display: 'block', borderRadius: 8 }} />}
+      </Modal>
     </Space>
   )
 }

@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, nativeImage } from 'electron'
 import fs from 'node:fs'
 import { decodeCsv, formatDisplay, orderByFileTime, parseFileTime, parseMembers } from '../core/csv'
 import { aggregateAttendance } from '../core/stats'
@@ -57,11 +57,8 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
     getMemberSnapshots: memberId => repo.getMemberSnapshots(memberId),
     mergeMembers: (oldId, targetId) => repo.mergeMembers(oldId, targetId),
     getRangeStats: (seasonId, range) => repo.getRangeStats(seasonId, range),
-    savePng: async (dataUrl, defaultName) => {
-      const file = await saveDialog(defaultName, 'png')
-      if (!file) return null
-      fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'))
-      return file
+    copyPng: dataUrl => {
+      clipboard.writeImage(nativeImage.createFromDataURL(dataUrl))
     },
     exportAttendanceExcel: async (id, ignored) => {
       const detail = repo.getAttendanceDetail(id)

@@ -17,6 +17,7 @@ export default function App(): JSX.Element {
   const [attendanceId, setAttendanceId] = useState<number | null>(null)
   const [newName, setNewName] = useState('')
   const season = state.seasons.find(s => s.id === state.seasonId) ?? null
+  const allianceName = state.alliances.find(a => a.id === state.allianceId)?.name ?? ''
 
   if (!state.ready) return <div className="onboard-wrap"><Empty description="加载中" /></div>
 
@@ -75,10 +76,10 @@ export default function App(): JSX.Element {
             onCreated={id => { setAttendanceId(id); setPage('result') }} />
         )}
         {page === 'result' && attendanceId !== null && state.seasonId !== null && (
-          <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} />
+          <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} allianceName={allianceName} />
         )}
         {page === 'stats' && state.seasonId !== null && season && (
-          <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest}
+          <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest} allianceName={allianceName}
             onView={id => { setAttendanceId(id); setPage('result') }} />
         )}
         {page === 'members' && <MembersPage allianceId={state.allianceId} />}
