@@ -1,6 +1,6 @@
 import { IconCalendar, IconUserGroup } from '@douyinfe/semi-icons'
 import { Button, Input, Modal, Space, Table, Tag, Toast } from '@douyinfe/semi-ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatDisplay } from '../../../core/csv'
 import type { Alliance, Season } from '../../../shared/types'
 import { api } from '../api'
@@ -26,6 +26,7 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
   const [renameInput, setRenameInput] = useState('')
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
   const [confirmInput, setConfirmInput] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const openRename = (target: RenameTarget): void => {
     setRenaming(target)
@@ -33,9 +34,10 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
   }
 
   const submitRename = async (): Promise<void> => {
-    if (renaming === null) return
+    if (renaming === null || busy) return
     const name = renameInput.trim()
     if (!name) { Toast.warning('请输入名称'); return }
+    setBusy(true)
     try {
       if (renaming.type === 'alliance') {
         await api.renameAlliance(renaming.id, name)
@@ -48,12 +50,15 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
       setRenaming(null)
     } catch (e) {
       Toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
 
   const submitDelete = async (): Promise<void> => {
-    if (deleting === null) return
+    if (deleting === null || busy) return
     if (confirmInput.trim() !== deleting.name) { Toast.warning('输入的名称不一致'); return }
+    setBusy(true)
     try {
       if (deleting.type === 'alliance') {
         await api.deleteAlliance(deleting.id)
@@ -69,6 +74,8 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
       onDeleted()
     } catch (e) {
       Toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -76,6 +83,13 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
     : deleting.type === 'alliance'
       ? `将删除「${deleting.name}」及其 ${deleting.seasons} 个赛季、${deleting.attendances} 次考勤记录、${deleting.members} 名成员档案，不可恢复。输入同盟名确认：`
       : `将删除「${deleting.name}」及其 ${deleting.attendances} 次考勤记录（含已删除的留档），不可恢复。输入赛季名确认：`
+
+  // 进入页面刷新一次：上传/删考勤、成员合并、建赛季等流程不会刷新这两份列表。
+  // onSeasonsChanged 是 App 的内联箭头函数，每次渲染都变；故依赖留空，避免循环刷新。
+  useEffect(() => {
+    void onAlliancesChanged()
+    void onSeasonsChanged()
+  }, [])
 
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
@@ -136,11 +150,13 @@ export default function ManagePage({ alliances, allianceId, seasons, seasonId, o
           ]} />
       </Panel>
       <Modal title={renaming?.type === 'alliance' ? '同盟改名' : '赛季改名'} visible={renaming !== null} okText="保存"
-        maskClosable={false} onOk={() => { void submitRename() }} onCancel={() => setRenaming(null)}>
+        maskClosable={false} confirmLoading={busy} okButtonProps={{ disabled: busy }}
+        onOk={() => { void submitRename() }} onCancel={() => setRenaming(null)}>
         <Input value={renameInput} onChange={setRenameInput} style={{ width: '100%' }} />
       </Modal>
       <Modal title={deleting?.type === 'alliance' ? '删除同盟' : '删除赛季'} visible={deleting !== null} okText="删除" okType="danger"
-        maskClosable={false} onOk={() => { void submitDelete() }} onCancel={() => setDeleting(null)}>
+        maskClosable={false} confirmLoading={busy} okButtonProps={{ disabled: busy }}
+        onOk={() => { void submitDelete() }} onCancel={() => setDeleting(null)}>
         <Space vertical align="start" style={{ width: '100%' }}>
           <span>{deleteSummary}</span>
           <Input value={confirmInput} onChange={setConfirmInput} style={{ width: '100%' }} />
