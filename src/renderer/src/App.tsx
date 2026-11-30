@@ -1,6 +1,7 @@
 import { IconCalendar, IconCalendarClock, IconClose, IconHistogram, IconSave, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
-import { Button, Empty, Input, Layout, Nav, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui'
+import { Button, DatePicker, Empty, Input, Layout, Modal, Nav, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui'
 import { useState } from 'react'
+import { formatLocal } from '../../core/csv'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
 import MembersPage from './pages/members-page'
@@ -11,12 +12,20 @@ import UploadPage from './pages/upload-page'
 
 type PageKey = 'upload' | 'result' | 'stats' | 'members' | 'season'
 
+const CREATE_ALLIANCE = '__create_alliance__'
+const ENTER_SEASON = '__enter_season__'
+
 export default function App(): JSX.Element {
   const state = useAppState()
   const [page, setPage] = useState<PageKey>('upload')
   const [attendanceId, setAttendanceId] = useState<number | null>(null)
   const [resultFrom, setResultFrom] = useState<'upload' | 'stats'>('upload')
   const [newName, setNewName] = useState('')
+  const [allianceModal, setAllianceModal] = useState(false)
+  const [newAllianceName, setNewAllianceName] = useState('')
+  const [seasonModal, setSeasonModal] = useState(false)
+  const [newSeasonName, setNewSeasonName] = useState('')
+  const [newSeasonStart, setNewSeasonStart] = useState<string | null>(null)
   const season = state.seasons.find(s => s.id === state.seasonId) ?? null
   const allianceName = state.alliances.find(a => a.id === state.allianceId)?.name ?? ''
 
@@ -51,15 +60,60 @@ export default function App(): JSX.Element {
     }
   }
 
+  const createAlliance = async (): Promise<void> => {
+    if (!newAllianceName.trim()) { Toast.warning('请输入同盟名'); return }
+    await state.createAlliance(newAllianceName.trim())
+    setNewAllianceName('')
+    setAllianceModal(false)
+  }
+
+  const createSeason = (): void => {
+    if (!newSeasonName.trim() || !newSeasonStart) { Toast.warning('请填写赛季名与开始时间'); return }
+    const name = newSeasonName.trim()
+    const startTime = newSeasonStart
+    Modal.confirm({
+      title: '进入新赛季',
+      content: `创建「${name}」后，当前赛季将自动归档为只读，新赛季需重新上传两份表建立基线。确认进入？`,
+      okText: '确认进入',
+      onOk: async () => {
+        if (state.allianceId === null) return
+        try {
+          await api.createSeason(state.allianceId, name, startTime)
+          Toast.success('已进入新赛季，旧赛季自动归档')
+          setSeasonModal(false)
+          setNewSeasonName('')
+          setNewSeasonStart(null)
+          await state.refreshSeasons()
+        } catch (e) {
+          Toast.error((e as Error).message)
+        }
+      }
+    })
+  }
+
   return (
     <Layout style={{ height: '100vh', background: 'transparent' }}>
       <Layout.Header className="app-header">
         <span className="logo-badge"><IconCalendarClock /></span>
         <strong className="app-title">三战考勤工具</strong>
-        <Select value={state.allianceId} onChange={id => state.selectAlliance(id as number)} style={{ width: 180 }}
-          optionList={state.alliances.map(a => ({ label: a.name, value: a.id }))} />
-        <Select value={state.seasonId ?? undefined} placeholder="无赛季" onChange={id => state.selectSeason(id as number)} style={{ width: 200 }}
-          optionList={state.seasons.map(s => ({ label: s.isLatest ? s.name : `${s.name}（归档）`, value: s.id }))} />
+        <Select value={state.allianceId} style={{ width: 180 }}
+          onChange={id => {
+            if (id === CREATE_ALLIANCE) { setAllianceModal(true); return }
+            state.selectAlliance(id as number)
+          }}
+          optionList={[
+            ...state.alliances.map(a => ({ label: a.name, value: a.id })),
+            { label: '＋ 创建同盟', value: CREATE_ALLIANCE }
+          ]} />
+        <Select value={state.seasonId ?? undefined} placeholder="无赛季" style={{ width: 200 }}
+          onChange={id => {
+            if (id === ENTER_SEASON) { setSeasonModal(true); return }
+            state.selectSeason(id as number)
+          }}
+          optionList={[
+            ...state.seasons.map(s => ({ label: s.isLatest ? s.name : `${s.name}（归档）`, value: s.id })),
+            { label: '＋ 进入新赛季', value: ENTER_SEASON }
+          ]} />
         {season && !season.isLatest && <Tag color="grey">归档只读</Tag>}
         <div style={{ flex: 1 }} />
         <Button icon={<IconSave />} onClick={backup}>备份数据</Button>
@@ -93,10 +147,22 @@ export default function App(): JSX.Element {
         </div>
         {page === 'members' && <MembersPage allianceId={state.allianceId} seasonId={state.seasonId} seasonName={season?.name ?? ''} />}
         {page === 'season' && (
-          <SeasonPage allianceId={state.allianceId} seasonId={state.seasonId} seasonStartTime={season?.startTime ?? null}
-            isLatest={season?.isLatest ?? false} refreshSeasons={state.refreshSeasons} />
+          <SeasonPage seasonId={state.seasonId} seasonStartTime={season?.startTime ?? null} isLatest={season?.isLatest ?? false} />
         )}
       </Layout.Content>
+      <Modal title="创建同盟" visible={allianceModal} okText="创建" maskClosable={false}
+        onOk={createAlliance} onCancel={() => setAllianceModal(false)}>
+        <Input placeholder="同盟名" value={newAllianceName} onChange={setNewAllianceName} style={{ width: '100%' }} />
+      </Modal>
+      <Modal title="进入新赛季" visible={seasonModal} okText="创建" maskClosable={false}
+        onOk={createSeason} onCancel={() => setSeasonModal(false)}>
+        <Space vertical style={{ width: '100%' }}>
+          <Input placeholder="赛季名（如s2、龙舆争衡等）" value={newSeasonName} onChange={setNewSeasonName} style={{ width: '100%' }} />
+          <DatePicker type="dateTime" placeholder="赛季开始时间" style={{ width: '100%' }}
+            value={newSeasonStart ? new Date(newSeasonStart) : undefined}
+            onChange={d => setNewSeasonStart(d instanceof Date ? formatLocal(d) : null)} />
+        </Space>
+      </Modal>
     </Layout>
   )
 }
