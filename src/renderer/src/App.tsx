@@ -91,7 +91,7 @@ export default function App(): JSX.Element {
               active={page === 'stats'} onView={id => { setAttendanceId(id); setResultFrom('stats'); setPage('result') }} />
           )}
         </div>
-        {page === 'members' && <MembersPage allianceId={state.allianceId} />}
+        {page === 'members' && <MembersPage allianceId={state.allianceId} seasonId={state.seasonId} seasonName={season?.name ?? ''} />}
         {page === 'season' && (
           <SeasonPage allianceId={state.allianceId} seasonId={state.seasonId} seasonStartTime={season?.startTime ?? null}
             isLatest={season?.isLatest ?? false} refreshSeasons={state.refreshSeasons} />
