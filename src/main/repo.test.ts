@@ -208,6 +208,17 @@ describe('getRangeStats 赛季/阶段汇总', () => {
     expect(stats.members.find(m => m.name === '甲')!.rate).toBeCloseTo(0.5, 10)
     expect(stats.members.find(m => m.name === '乙')!.rate).toBeCloseTo(0.5, 10)
   })
+  it('门阀出勤率按从高到低排列', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('A')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    // B 门阀先出现且全缺勤，A 门阀后出现且全勤；输出应为 A、B
+    repo.createAttendance(s.id, '2026-11-27T08:00:00', '2026-11-27T09:00:00', [],
+      syntheticUpload('2026-11-27T08:00:00', [makeRow('甲', 100, 'B'), makeRow('乙', 100, 'A')]),
+      syntheticUpload('2026-11-27T09:00:00', [makeRow('甲', 100, 'B'), makeRow('乙', 150, 'A')]))
+    const stats = repo.getRangeStats(s.id, { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' })
+    expect(stats.factions.map(f => f.faction)).toEqual(['A', 'B'])
+  })
   it('各次考勤按各自忽略名单计算', async () => {
     const repo = await freshRepo()
     const a = repo.createAlliance('A')

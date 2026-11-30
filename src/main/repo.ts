@@ -274,7 +274,9 @@ export class Repo {
         factionRates.set(f.faction, list)
       }
     }
-    const factions = [...factionRates.entries()].map(([faction, rates]) => ({ faction, rate: averageRate(rates), attendances: rates.length }))
+    const factions = [...factionRates.entries()]
+      .map(([faction, rates]) => ({ faction, rate: averageRate(rates), attendances: rates.length }))
+      .sort((a, b) => b.rate - a.rate || a.faction.localeCompare(b.faction))
     return { attendanceCount: atts.length, allianceRate: averageRate(perAtt.map(p => p.stats.rate)), members, factions }
   }
 }

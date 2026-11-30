@@ -127,6 +127,8 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
     }
   }
 
+  const factionOptions = stats ? [...new Set(stats.members.map(m => m.faction))].sort((a, b) => a.localeCompare(b)) : []
+
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
       <Panel>
@@ -167,7 +169,12 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
             <PanelTitle icon={<IconUserGroup />} tint="cyan">成员出勤</PanelTitle>
             <Table rowKey="memberId" dataSource={stats.members} columns={[
               { title: '成员', dataIndex: 'name' },
-              { title: '门阀', dataIndex: 'faction' },
+              {
+                title: '门阀',
+                dataIndex: 'faction',
+                filters: factionOptions.map(f => ({ text: f, value: f })),
+                onFilter: (v, row?: MemberStatRow) => row?.faction === v
+              },
               { title: '应参与', dataIndex: 'eligible' },
               { title: '出勤', dataIndex: 'attended' },
               { title: '出勤率', dataIndex: 'rate', render: (v: number) => <RateBar rate={v} />, sorter: (a?: MemberStatRow, b?: MemberStatRow) => (a?.rate ?? 0) - (b?.rate ?? 0) }
