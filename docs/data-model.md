@@ -58,9 +58,10 @@
 | end_time | TEXT NOT NULL | 较晚文件时间 |
 | ignored | TEXT NOT NULL | 忽略门阀名单，JSON 数组字符串 |
 | deleted | INTEGER NOT NULL DEFAULT 0 | 软删除标记：1=已删除。统计、考勤历史、忽略名单记忆均排除；成员快照与原始 CSV 留档保留（spec §4.5/§10） |
+| merge_group_id | INTEGER NULL | 考勤合并组标识，同组考勤共享同一值；NULL = 未合并。组标识取组内最小 attendance id，组扩展时全组统一为新的最小值（spec §4 考勤合并） |
 | created_at | TEXT NOT NULL | |
 
-既有库升级：启动时检测 attendance 无 deleted 列则 `ALTER TABLE attendance ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0`。
+既有库升级：启动时检测 attendance 无 deleted 列则 `ALTER TABLE attendance ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0`；无 merge_group_id 列则 `ALTER TABLE attendance ADD COLUMN merge_group_id INTEGER`。
 
 ### upload 原始上传（每次考勤 2 行）
 | 列 | 类型 | 说明 |
@@ -108,6 +109,7 @@
 ## 派生数据（不落库）
 
 - 出勤判定：两份快照按昵称匹配，战功总量差 > 0 出勤；仅后表有 = 新人不计；仅前表有 = 退盟剔除
+- 合并单元：同 merge_group_id 且未删除的考勤折叠为一个逻辑考勤单元（查询层派生，不物化）。判定取组内首份考勤的较早快照 vs 末份考勤的较晚快照；区间 = 首份 start_time → 末份 end_time；有效忽略名单 = 末份考勤的 ignored；原单份不单独计入任何统计
 - 门阀归属取后表（退盟者取前表）；「无门阀」独立分组
 - 忽略名单为考勤级：被忽略门阀成员不计出勤/缺勤/应参与次数，新人/退盟名单同样过滤
 - 成员出勤率 = 出勤次数 ÷ 应参与次数（按 member_id 累计，改名合并后历史跟随）
