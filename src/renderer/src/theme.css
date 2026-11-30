@@ -721,3 +721,51 @@ body {
   font-size: 11px;
   color: #98a1b3;
 }
+
+/* ===== 成员出勤历史 ===== */
+
+.members-table .semi-table-row {
+  cursor: pointer;
+}
+
+.history-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.history-cell {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-sizing: border-box;
+  transition: transform 0.15s ease;
+}
+
+.history-cell:hover {
+  transform: scale(1.18);
+}
+
+.history-attended { background: linear-gradient(135deg, #22c55e, #4ade80); }
+.history-absent { background: #fff; border: 1.5px solid #d3dae8; }
+.history-new, .history-left, .history-ignored, .history-none { background: #e8ecf3; }
+
+.history-legend {
+  display: flex;
+  gap: 18px;
+  font-size: 12px;
+  color: #5b6478;
+}
+
+.history-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-legend .history-cell {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
