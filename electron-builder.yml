@@ -8,9 +8,19 @@ files:
 extraResources:
   - from: docs/用户使用手册.html
     to: 用户使用手册.html
+publish:
+  provider: github
+  owner: StephenZhuang
+  repo: AttendanceTools
+  releaseType: release
 mac:
-  target: dmg
+  target:
+    - target: dmg
+      arch: universal
+    - target: zip
+      arch: universal
   category: public.app-category.utilities
+  notarize: true
 win:
   target: nsis
 nsis:

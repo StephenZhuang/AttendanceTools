@@ -15,6 +15,7 @@
   "dependencies": {
     "@douyinfe/semi-icons": "^2.60.0",
     "@douyinfe/semi-ui": "^2.60.0",
+    "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "html-to-image": "^1.11.11",
     "papaparse": "^5.4.1",
