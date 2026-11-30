@@ -2,7 +2,7 @@ import type { Database, SqlValue } from 'sql.js'
 import { computeAttendance } from '../core/attendance'
 import { formatLocal } from '../core/csv'
 import { aggregateAttendance, averageRate, inRange, memberRate } from '../core/stats'
-import type { Alliance, AttendanceDetail, AttendanceMeta, AttendanceStatus, Member, MemberRow, NodeMarker, RangeStats, Season, SnapshotRow, UploadInput } from '../shared/types'
+import type { Alliance, AttendanceDetail, AttendanceMeta, AttendanceStatus, Member, MemberAttendanceStatus, MemberHistoryEntry, MemberRow, NodeMarker, RangeStats, Season, SnapshotRow, UploadInput } from '../shared/types'
 
 type Row = Record<string, SqlValue>
 
@@ -239,6 +239,34 @@ export class Repo {
       this.run('UPDATE member_snapshot SET member_id = ? WHERE member_id = ?', [targetId, oldId])
       this.run('UPDATE member SET status = ?, merged_into_id = ? WHERE id = ?', ['merged', targetId, oldId])
     })
+  }
+
+  // spec §9：当前赛季全员出勤历史，原始数据现算（含不计场次），供成员详情使用
+  getSeasonMemberHistories(seasonId: number): Record<number, MemberHistoryEntry[]> {
+    const season = this.all('SELECT alliance_id FROM season WHERE id = ?', [seasonId])[0]
+    const memberIds = this.all("SELECT id FROM member WHERE alliance_id = ? AND status != 'merged'", [season.alliance_id as number])
+      .map(r => r.id as number)
+    const histories: Record<number, MemberHistoryEntry[]> = {}
+    for (const id of memberIds) histories[id] = []
+    const priority: MemberAttendanceStatus[] = ['attended', 'absent', 'ignored', 'new', 'left']
+    for (const meta of this.listAttendances(seasonId)) {
+      const detail = this.getAttendanceDetail(meta.id)
+      const ign = new Set(meta.ignored)
+      const byMember = new Map<number, MemberAttendanceStatus>()
+      for (const r of detail.results) {
+        const mid = detail.memberIds[r.name]
+        if (mid === undefined) continue
+        const st: MemberAttendanceStatus = (r.status === 'attended' || r.status === 'absent') && ign.has(r.faction)
+          ? 'ignored'
+          : r.status
+        const prev = byMember.get(mid)
+        if (prev === undefined || priority.indexOf(st) < priority.indexOf(prev)) byMember.set(mid, st)
+      }
+      for (const id of memberIds) {
+        histories[id].push({ attendanceId: meta.id, startTime: meta.startTime, endTime: meta.endTime, status: byMember.get(id) ?? 'none' })
+      }
+    }
+    return histories
   }
 
   getRangeStats(seasonId: number, range: { start: string; end: string }): RangeStats {

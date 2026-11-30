@@ -18,6 +18,15 @@ export interface MemberRow {
 
 export type AttendanceStatus = 'attended' | 'absent' | 'new' | 'left'
 
+export type MemberAttendanceStatus = 'attended' | 'absent' | 'new' | 'left' | 'ignored' | 'none'
+
+export interface MemberHistoryEntry {
+  attendanceId: number
+  startTime: string
+  endTime: string
+  status: MemberAttendanceStatus
+}
+
 export interface MemberResult {
   name: string
   faction: string
@@ -108,6 +117,7 @@ export interface Api {
   getLastIgnored(allianceId: number): string[]
   listMembers(allianceId: number): Member[]
   getMemberSnapshots(memberId: number): SnapshotRow[]
+  getSeasonMemberHistories(seasonId: number): Record<number, MemberHistoryEntry[]>
   mergeMembers(oldId: number, targetId: number): void
   getRangeStats(seasonId: number, range: TimeRange): RangeStats
   copyPng(dataUrl: string): void

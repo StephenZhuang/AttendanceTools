@@ -299,3 +299,54 @@ describe('归档数据跨赛季写入守卫', () => {
     expect(repo.getAttendanceDetail(meta.id).meta.ignored).toEqual([])
   })
 })
+
+describe('成员出勤历史', () => {
+  async function setup(): Promise<{ repo: Repo; allianceId: number; seasonId: number }> {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('历史同盟')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    return { repo, allianceId: a.id, seasonId: s.id }
+  }
+  const up = (t: string, rows: MemberRow[]): UploadInput => syntheticUpload(t, rows)
+
+  it('按场次标注出勤/缺勤/新增/未参与', async () => {
+    const { repo, allianceId, seasonId } = await setup()
+    repo.createAttendance(seasonId, '2026-11-02T08:00:00', '2026-11-02T20:00:00', [],
+      up('2026-11-02T08:00:00', [makeRow('甲', 10, 'F1'), makeRow('乙', 10, 'F1')]),
+      up('2026-11-02T20:00:00', [makeRow('甲', 20, 'F1'), makeRow('乙', 10, 'F1')]))
+    repo.createAttendance(seasonId, '2026-11-03T08:00:00', '2026-11-03T20:00:00', [],
+      up('2026-11-03T08:00:00', [makeRow('甲', 20, 'F1')]),
+      up('2026-11-03T20:00:00', [makeRow('甲', 30, 'F1'), makeRow('丙', 5, 'F2')]))
+    const h = repo.getSeasonMemberHistories(seasonId)
+    const id = (name: string): number => repo.listMembers(allianceId).find(m => m.name === name)!.id
+    expect(h[id('甲')].map(e => e.status)).toEqual(['attended', 'attended'])
+    expect(h[id('乙')].map(e => e.status)).toEqual(['absent', 'none'])
+    expect(h[id('丙')].map(e => e.status)).toEqual(['none', 'new'])
+    expect(h[id('甲')][0]).toMatchObject({ startTime: '2026-11-02T08:00:00', endTime: '2026-11-02T20:00:00' })
+  })
+
+  it('门阀被忽略的场次记为不计', async () => {
+    const { repo, allianceId, seasonId } = await setup()
+    repo.createAttendance(seasonId, '2026-11-02T08:00:00', '2026-11-02T20:00:00', ['F1'],
+      up('2026-11-02T08:00:00', [makeRow('甲', 10, 'F1'), makeRow('乙', 10, 'F2')]),
+      up('2026-11-02T20:00:00', [makeRow('甲', 20, 'F1'), makeRow('乙', 20, 'F2')]))
+    const h = repo.getSeasonMemberHistories(seasonId)
+    const all = repo.listMembers(allianceId)
+    expect(h[all.find(m => m.name === '甲')!.id].map(e => e.status)).toEqual(['ignored'])
+    expect(h[all.find(m => m.name === '乙')!.id].map(e => e.status)).toEqual(['attended'])
+  })
+
+  it('改名合并后历史跟随目标成员', async () => {
+    const { repo, allianceId, seasonId } = await setup()
+    repo.createAttendance(seasonId, '2026-11-02T08:00:00', '2026-11-02T20:00:00', [],
+      up('2026-11-02T08:00:00', [makeRow('旧名', 10, 'F1'), makeRow('目标', 10, 'F1')]),
+      up('2026-11-02T20:00:00', [makeRow('旧名', 30, 'F1'), makeRow('目标', 10, 'F1')]))
+    const ms = repo.listMembers(allianceId)
+    const oldM = ms.find(m => m.name === '旧名')!
+    const target = ms.find(m => m.name === '目标')!
+    repo.mergeMembers(oldM.id, target.id)
+    const h = repo.getSeasonMemberHistories(seasonId)
+    expect(h[oldM.id]).toBeUndefined()
+    expect(h[target.id].map(e => e.status)).toEqual(['attended'])
+  })
+})

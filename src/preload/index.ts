@@ -8,7 +8,7 @@ const METHODS: (keyof Api)[] = [
   'listSeasons', 'createSeason', 'listNodes', 'saveNode', 'deleteNode',
   'previewAttendance', 'createAttendance', 'listAttendances', 'getAttendanceDetail',
   'updateIgnored', 'deleteAttendance', 'getLastIgnored',
-  'listMembers', 'getMemberSnapshots', 'mergeMembers', 'getRangeStats',
+  'listMembers', 'getMemberSnapshots', 'mergeMembers', 'getSeasonMemberHistories', 'getRangeStats',
   'copyPng', 'copyText', 'exportAttendanceExcel', 'exportRangeExcel', 'backupDatabase'
 ]
 

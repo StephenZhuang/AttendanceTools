@@ -56,6 +56,7 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
     listMembers: allianceId => repo.listMembers(allianceId),
     getMemberSnapshots: memberId => repo.getMemberSnapshots(memberId),
     mergeMembers: (oldId, targetId) => repo.mergeMembers(oldId, targetId),
+    getSeasonMemberHistories: seasonId => repo.getSeasonMemberHistories(seasonId),
     getRangeStats: (seasonId, range) => repo.getRangeStats(seasonId, range),
     copyPng: dataUrl => {
       clipboard.writeImage(nativeImage.createFromDataURL(dataUrl))
