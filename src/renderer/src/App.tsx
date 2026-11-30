@@ -126,7 +126,7 @@ export default function App(): JSX.Element {
             { itemKey: 'upload', text: '考勤', icon: <IconUpload /> },
             { itemKey: 'stats', text: '统计', icon: <IconHistogram /> },
             { itemKey: 'members', text: '成员', icon: <IconUserGroup /> },
-            { itemKey: 'season', text: '赛季', icon: <IconCalendar /> },
+            { itemKey: 'season', text: '节点', icon: <IconCalendar /> },
             { itemKey: 'manage', text: '管理', icon: <IconSetting /> }
           ]} />
         {page === 'result' && (

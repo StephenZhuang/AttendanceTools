@@ -25,7 +25,7 @@ export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }
 
   if (seasonId === null) return (
     <Panel><PanelTitle icon={<IconUpload />}>新建考勤</PanelTitle>
-      <Typography.Text type="tertiary">当前同盟还没有赛季，请先到「赛季」页创建。</Typography.Text></Panel>
+      <Typography.Text type="tertiary">当前同盟还没有赛季，请先在顶部赛季切换器选择「＋ 进入新赛季」创建。</Typography.Text></Panel>
   )
   if (!isLatest) return (
     <Panel><PanelTitle icon={<IconUpload />}>新建考勤</PanelTitle>
