@@ -57,12 +57,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
       - name: 校验签名与公证凭据
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -74,6 +68,12 @@ jobs:
           for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             if [ -z "${!v}" ]; then echo "缺少 Secret: $v"; exit 1; fi
           done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: 构建 macOS universal（签名 + 公证）
         run: npx electron-builder --mac --publish never
         env:

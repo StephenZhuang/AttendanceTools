@@ -3,7 +3,7 @@
 ## 仓库与目标客户
 
 - GitHub 仓库 `StephenZhuang/AttendanceTools` **必须保持 public**：私有仓库回到 Free 计划后 Actions 存储配额仅 500MB，且 macOS runner 按 10 倍分钟计费，很容易耗尽额度。
-- 更新源为 GitHub Releases：客户端经 electron-updater 读取 Release 中的 `latest-mac.yml` / `latest.yml` 与安装包。主要用户在日本，发布后确认网络可达。
+- 更新源为 GitHub Releases：客户端经 electron-updater 读取 Release 中的 `latest-mac.yml` / `latest.yml` 与安装包，发布后确认网络可达。
 
 ## 首次发版前置：GitHub Secrets
 
@@ -51,10 +51,18 @@
 | 场景 | 处理 |
 |------|------|
 | 构建阶段失败（tag 尚未创建） | 修复后重新 push，或 `gh run rerun --failed`（同版本可重试） |
-| 发布中途失败（已产生 draft Release + tag） | `gh release delete vX.Y.Z --yes --cleanup-tag` 清掉草稿与 tag，再重跑工作流 |
+| 发布中途失败（publish 任务） | 见下方「发布中途失败」小节 |
 | check 因临时网络失败判定异常 | 直接重跑即可，tag 门禁会重新判断 |
 
-发布任务先建草稿、再 `gh release edit --draft=false` 转正；草稿客户端不可见，不会收到坏版本。
+### 发布中途失败
+
+发布任务先建草稿、上传资产后再 `gh release edit --draft=false` 转正，最终对外仍是直发非草稿。
+
+- 现象：publish 任务失败（可能在 draft Release 或 tag 阶段），客户端看不到 draft，不会收到坏版本。
+- 恢复步骤：
+  1. `gh release delete vX.Y.Z --yes`（删除残留 draft；若提示不存在可跳过）
+  2. 若远端 tag 已存在：`git push origin :refs/tags/vX.Y.Z`（或第 1 步改用 `gh release delete vX.Y.Z --yes --cleanup-tag` 一并清理）
+  3. 重新运行工作流（同版本可重试，tag 门禁会重新判断）
 
 ## 手动触发（workflow_dispatch）
 

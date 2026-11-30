@@ -224,7 +224,7 @@ export function applyUpdateEvent(status: UpdateStatus, event: UpdateEvent): Upda
 - [ ] **Step 5: 运行测试确认通过**
 
 Run: `npx vitest run src/main/update-state.test.ts`
-Expected: PASS（6 个用例）
+Expected: PASS（6 个用例）（update-state 实际扩至 11 个用例，全量 101；见「执行偏差记录」）
 
 - [ ] **Step 6: 提交**
 
@@ -712,7 +712,7 @@ GH_TOKEN=... npm run dist:win -- --x64 --publish always
 本地快速冒烟构建（不签名不公证，仅本机验证，勿分发）：
 
 ```bash
-npm run dist:mac -- -c.mac.notarize=false -c.mac.identity=null
+npm run dist:mac -- -c.mac.notarize=false -c.mac.identity=null -c.mac.forceCodeSigning=false
 ```
 
 ## 版本与 tag 规则
@@ -767,7 +767,7 @@ Run: `npm run dev`（后台，长 timeout）
 | 设置页版本 + 状态 + 检查按钮 | settings-page.tsx | dev 冒烟可验 ✅ |
 | mac 签名公证 universal dmg+zip；win NSIS 不签名 | electron-builder.yml | 首次 CI 发版验证 |
 | 更新不动用户数据 | 无代码改动（DB 在 userData） | 代码核对 ✅ |
-| CI：push main、tag 开关、双平台并行、直发、失败不发 tag | release.yml | 首次发版验证 |
+| CI：push main、tag 开关、双平台并行、draft 转正、失败不发 tag | release.yml | 首次发版验证 |
 | 验收：mac 本机全流程 + Windows 用户实机 | — | 首次发版后用户手测 |
 
 - [ ] **Step 5: 汇报并等待手测**
@@ -779,8 +779,8 @@ Run: `npm run dev`（后台，长 timeout）
 ## 风险与说明
 
 - **签名/公证首次配置**是最大不确定性：证书导出 p12、App 专用密码、Team ID 都在用户侧完成，首次 CI 发版可能需要往复
-- **直发无草稿环节**：坏包会直接推给客户端，靠「mac 本机安装验证 + typecheck/test」控制风险
-- **本地 `npm run dist:mac`** 现在默认走 universal + 公证，无凭据时用 `-c.mac.notarize=false -c.mac.identity=null` 冒烟
+- **发布采用 draft 先建、上传资产后 `gh release edit --draft=false` 原子转正**（最终对外仍是直发非草稿）：草稿阶段可挡住上传失败与缺产物，转正后坏包会直接推给客户端，仍需靠「mac 本机安装验证 + typecheck/test」控制风险
+- **本地 `npm run dist:mac`** 现在默认走 universal + 公证，无凭据时用 `-c.mac.notarize=false -c.mac.identity=null -c.mac.forceCodeSigning=false` 冒烟
 - 更新器测试只能端到端验证（需要已发布的两版应用），开发期以 reducer 单测 + dev 冒烟覆盖
 
 ---
