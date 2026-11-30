@@ -62,6 +62,13 @@ export function parseFileTime(filename: string): string | null {
   return `${m[1]}-${pad(m[2])}-${pad(m[3])}T${pad(m[4])}:${pad(m[5])}:${pad(m[6])}`
 }
 
+// 上传的两份表格不分先后：按文件名时间排出较早/较晚；解析失败或时间相同保持传入顺序
+export function orderByFileTime<T extends { name: string }>(a: T, b: T): [T, T] {
+  const ta = parseFileTime(a.name)
+  const tb = parseFileTime(b.name)
+  return ta !== null && tb !== null && tb < ta ? [b, a] : [a, b]
+}
+
 export function formatLocal(d: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`

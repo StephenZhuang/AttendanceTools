@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import fs from 'node:fs'
-import { decodeCsv, formatDisplay, parseFileTime, parseMembers } from '../core/csv'
+import { decodeCsv, formatDisplay, orderByFileTime, parseFileTime, parseMembers } from '../core/csv'
 import { aggregateAttendance } from '../core/stats'
 import type { Api } from '../shared/types'
 import { buildAttendanceWorkbook, buildRangeWorkbook } from './export-excel'
@@ -27,7 +27,8 @@ export function registerIpc(repo: Repo, deps: { dbBytes: () => Uint8Array; win: 
     listNodes: seasonId => repo.listNodes(seasonId),
     saveNode: (seasonId, id, name, time) => { guard(seasonId); return repo.saveNode(seasonId, id, name, time) },
     deleteNode: (seasonId, id) => { guard(seasonId); repo.deleteNode(seasonId, id) },
-    previewAttendance: (before, after) => {
+    previewAttendance: (a, b) => {
+      const [before, after] = orderByFileTime(a, b)
       const beforeRaw = decodeCsv(before.buf)
       const afterRaw = decodeCsv(after.buf)
       const beforeRows = parseMembers(beforeRaw)

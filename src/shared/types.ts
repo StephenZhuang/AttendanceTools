@@ -99,7 +99,7 @@ export interface Api {
   listNodes(seasonId: number): NodeMarker[]
   saveNode(seasonId: number, id: number | null, name: string, time: string): NodeMarker
   deleteNode(seasonId: number, id: number): void
-  previewAttendance(before: { name: string; buf: Uint8Array }, after: { name: string; buf: Uint8Array }): PreviewResult
+  previewAttendance(a: { name: string; buf: Uint8Array }, b: { name: string; buf: Uint8Array }): PreviewResult
   createAttendance(seasonId: number, startTime: string, endTime: string, ignored: string[], before: UploadInput, after: UploadInput): AttendanceMeta
   listAttendances(seasonId: number): AttendanceMeta[]
   getAttendanceDetail(id: number): AttendanceDetail

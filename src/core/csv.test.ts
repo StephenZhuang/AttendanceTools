@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import iconv from 'iconv-lite'
 import { describe, expect, it } from 'vitest'
-import { HEADERS, decodeCsv, formatDisplay, formatLocal, parseFileTime, parseMembers } from './csv'
+import { HEADERS, decodeCsv, formatDisplay, formatLocal, orderByFileTime, parseFileTime, parseMembers } from './csv'
 
 const samplesDir = fileURLToPath(new URL('../../samples', import.meta.url))
 const files = fs.readdirSync(samplesDir).filter(f => f.endsWith('.csv')).sort()
@@ -77,6 +77,25 @@ describe('parseFileTime', () => {
   })
   it('解析失败返回 null（手动兜底）', () => {
     expect(parseFileTime('随便改的名字.csv')).toBeNull()
+  })
+})
+
+describe('orderByFileTime', () => {
+  const early = { name: files[0] }
+  const late = { name: files[1] }
+  it('与传入顺序无关，按文件名时间排出较早/较晚', () => {
+    expect(orderByFileTime(late, early)).toEqual([early, late])
+    expect(orderByFileTime(early, late)).toEqual([early, late])
+  })
+  it('时间解析失败时保持传入顺序', () => {
+    const unknown = { name: '随便改的名字.csv' }
+    expect(orderByFileTime(early, unknown)).toEqual([early, unknown])
+    expect(orderByFileTime(unknown, early)).toEqual([unknown, early])
+  })
+  it('文件名时间相同时保持传入顺序', () => {
+    const same = { name: files[0] }
+    expect(orderByFileTime(early, same)).toEqual([early, same])
+    expect(orderByFileTime(same, early)).toEqual([same, early])
   })
 })
 

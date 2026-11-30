@@ -14,11 +14,11 @@ interface Props {
 }
 
 export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }: Props): JSX.Element {
-  const [beforeFile, setBeforeFile] = useState<File | null>(null)
-  const [afterFile, setAfterFile] = useState<File | null>(null)
+  const [fileA, setFileA] = useState<File | null>(null)
+  const [fileB, setFileB] = useState<File | null>(null)
   const [preview, setPreview] = useState<PreviewResult | null>(null)
-  const [timeA, setTimeA] = useState<string | null>(null)
-  const [timeB, setTimeB] = useState<string | null>(null)
+  const [timeEarly, setTimeEarly] = useState<string | null>(null)
+  const [timeLate, setTimeLate] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => { setPreview(null) }, [seasonId, allianceId])
@@ -33,16 +33,16 @@ export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }
   )
 
   const doPreview = async (): Promise<void> => {
-    if (!beforeFile || !afterFile) { Toast.warning('请选择两份 CSV'); return }
+    if (!fileA || !fileB) { Toast.warning('请选择两份 CSV'); return }
     setBusy(true)
     try {
       const p = await api.previewAttendance(
-        { name: beforeFile.name, buf: new Uint8Array(await beforeFile.arrayBuffer()) },
-        { name: afterFile.name, buf: new Uint8Array(await afterFile.arrayBuffer()) }
+        { name: fileA.name, buf: new Uint8Array(await fileA.arrayBuffer()) },
+        { name: fileB.name, buf: new Uint8Array(await fileB.arrayBuffer()) }
       )
       setPreview(p)
-      setTimeA(p.beforeTime)
-      setTimeB(p.afterTime)
+      setTimeEarly(p.beforeTime)
+      setTimeLate(p.afterTime)
       if (!p.beforeTime || !p.afterTime) Toast.warning('文件名时间解析失败，请手动指定时间')
     } catch (e) {
       Toast.error((e as Error).message)
@@ -52,13 +52,13 @@ export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }
   }
 
   const confirm = async (): Promise<void> => {
-    if (!preview || !timeA || !timeB) { Toast.warning('请补全两份表格的时间'); return }
+    if (!preview || !timeEarly || !timeLate) { Toast.warning('请补全两份表格的时间'); return }
     setBusy(true)
     try {
-      // 前后以时间排序决定，而非选择顺序
+      // 前后以时间排序决定，兼容手动修正时间后颠倒的情况
       const entries = [
-        { time: timeA, input: { filename: preview.beforeName, fileTime: timeA, rawCsv: preview.beforeRaw, rows: preview.beforeRows } as UploadInput },
-        { time: timeB, input: { filename: preview.afterName, fileTime: timeB, rawCsv: preview.afterRaw, rows: preview.afterRows } as UploadInput }
+        { time: timeEarly, input: { filename: preview.beforeName, fileTime: timeEarly, rawCsv: preview.beforeRaw, rows: preview.beforeRows } as UploadInput },
+        { time: timeLate, input: { filename: preview.afterName, fileTime: timeLate, rawCsv: preview.afterRaw, rows: preview.afterRows } as UploadInput }
       ].sort((x, y) => x.time.localeCompare(y.time))
       const start = entries[0].time
       const end = entries[1].time
@@ -96,7 +96,7 @@ export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }
         onChange={e => { onPick(e.target.files?.[0] ?? null); setPreview(null) }} />
       {file ? <IconTickCircle className="dz-ok" /> : <IconFile className="dz-icon" />}
       <span className="dz-title">{file ? file.name : label}</span>
-      <span className="dz-sub">{file ? '点击可重新选择' : '游戏导出的「同盟统计」CSV'}</span>
+      <span className="dz-sub">{file ? '点击可重新选择' : '选择顺序不限，自动按文件名判定先后'}</span>
     </label>
   )
 
@@ -105,8 +105,8 @@ export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }
       <Panel>
         <PanelTitle icon={<IconUpload />}>新建考勤</PanelTitle>
         <div className="dropzone-row">
-          {dropzone(beforeFile, '较早一份', setBeforeFile)}
-          {dropzone(afterFile, '较晚一份', setAfterFile)}
+          {dropzone(fileA, '第 1 份', setFileA)}
+          {dropzone(fileB, '第 2 份', setFileB)}
         </div>
         <div className="panel-actions">
           <Button theme="solid" type="primary" icon={<IconSearch />} loading={busy} onClick={doPreview}>解析预览</Button>
@@ -121,8 +121,8 @@ export default function UploadPage({ seasonId, allianceId, isLatest, onCreated }
             { key: '退盟（剔除）', value: preview.leavers.join('、') || '无' }
           ]} />
           <div className="time-row">
-            <span>{preview.beforeName} 时间：</span>{timePicker(timeA, setTimeA)}
-            <span>{preview.afterName} 时间：</span>{timePicker(timeB, setTimeB)}
+            <span>较早：{preview.beforeName} 时间：</span>{timePicker(timeEarly, setTimeEarly)}
+            <span>较晚：{preview.afterName} 时间：</span>{timePicker(timeLate, setTimeLate)}
           </div>
           <div className="panel-actions">
             <Button theme="solid" type="primary" size="large" icon={<IconTickCircle />} loading={busy} onClick={confirm}>确认生成考勤</Button>
