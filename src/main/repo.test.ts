@@ -394,13 +394,22 @@ describe('管理操作：改名与删除', () => {
   })
 
   it('删除赛季级联清理考勤/快照/节点，成员档案保留，最新回退', async () => {
-    const { repo, allianceId, s1, s2 } = await seeded()
+    const db = await openDb(wasm)
+    const repo = new Repo(db, () => {})
+    const a = repo.createAlliance('manage-a')
+    const allianceId = a.id
+    const s1 = repo.createSeason(a.id, 'S1', '2026-01-01T00:00:00')
+    const s2 = repo.createSeason(a.id, 'S2', '2026-06-01T00:00:00')
     repo.saveNode(s1.id, null, '中期结算', '2026-03-01T00:00:00')
     repo.createAttendance(s1.id, '2026-01-02T08:00:00', '2026-01-02T20:00:00', [],
       syntheticUpload('2026-01-02T08:00:00', [makeRow('甲', 10, 'F1')]),
       syntheticUpload('2026-01-02T20:00:00', [makeRow('甲', 20, 'F1')]))
+    const gone = repo.createAttendance(s1.id, '2026-01-04T08:00:00', '2026-01-04T20:00:00', [],
+      syntheticUpload('2026-01-04T08:00:00', [makeRow('甲', 30, 'F1')]),
+      syntheticUpload('2026-01-04T20:00:00', [makeRow('甲', 40, 'F1')]))
+    repo.deleteAttendance(s1.id, gone.id)
     const m = repo.listMembers(allianceId).find(x => x.name === '甲')!
-    expect(repo.getMemberSnapshots(m.id).length).toBe(2)
+    expect(repo.getMemberSnapshots(m.id).length).toBe(4)
     repo.deleteSeason(s2.id)
     expect(repo.listSeasons(allianceId).map(s => s.id)).toEqual([s1.id])
     expect(repo.isLatestSeason(s1.id)).toBe(true)
@@ -409,6 +418,8 @@ describe('管理操作：改名与删除', () => {
     expect(repo.listNodes(s1.id)).toEqual([])
     expect(repo.getMemberSnapshots(m.id)).toEqual([])
     expect(repo.listMembers(allianceId).map(x => x.name)).toEqual(['甲'])
+    expect(db.exec('SELECT COUNT(*) FROM upload')[0].values[0][0]).toBe(0)
+    expect(db.exec('SELECT COUNT(*) FROM member_snapshot')[0].values[0][0]).toBe(0)
   })
 
   it('删除同盟级联清空全部数据（含合并链）', async () => {
