@@ -21,6 +21,7 @@ export default function App(): JSX.Element {
   const [page, setPage] = useState<PageKey>('upload')
   const [attendanceId, setAttendanceId] = useState<number | null>(null)
   const [resultFrom, setResultFrom] = useState<'upload' | 'stats'>('upload')
+  const [viewRaw, setViewRaw] = useState(false)
   const [newName, setNewName] = useState('')
   const [allianceModal, setAllianceModal] = useState(false)
   const [newAllianceName, setNewAllianceName] = useState('')
@@ -137,15 +138,15 @@ export default function App(): JSX.Element {
       <Layout.Content className="app-content">
         {page === 'upload' && (
           <UploadPage seasonId={state.seasonId} allianceId={state.allianceId} isLatest={season?.isLatest ?? false}
-            onCreated={id => { setAttendanceId(id); setResultFrom('upload'); setPage('result') }} />
+            onCreated={id => { setAttendanceId(id); setViewRaw(false); setResultFrom('upload'); setPage('result') }} />
         )}
         {page === 'result' && attendanceId !== null && state.seasonId !== null && (
-          <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} allianceName={allianceName} />
+          <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} allianceName={allianceName} raw={viewRaw} />
         )}
         <div style={{ display: page === 'stats' ? 'block' : 'none' }}>
           {state.seasonId !== null && season && (
             <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest} allianceName={allianceName}
-              active={page === 'stats'} onView={id => { setAttendanceId(id); setResultFrom('stats'); setPage('result') }} />
+              active={page === 'stats'} onView={(id, raw) => { setAttendanceId(id); setViewRaw(raw === true); setResultFrom('stats'); setPage('result') }} />
           )}
         </div>
         {page === 'members' && <MembersPage allianceId={state.allianceId} seasonId={state.seasonId} seasonName={season?.name ?? ''} />}

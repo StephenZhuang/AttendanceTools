@@ -12,31 +12,33 @@ import ExportView from '../components/export-view'
 import RankRows from '../components/rank-rows'
 import { HeroRate, Panel, PanelTitle } from '../components/ui'
 
-interface Props { attendanceId: number; seasonId: number; isLatest: boolean; allianceName: string }
+interface Props { attendanceId: number; seasonId: number; isLatest: boolean; allianceName: string; raw: boolean }
 
-export default function ResultPage({ attendanceId, seasonId, isLatest, allianceName }: Props): JSX.Element {
+export default function ResultPage({ attendanceId, seasonId, isLatest, allianceName, raw }: Props): JSX.Element {
   const [detail, setDetail] = useState<AttendanceDetail | null>(null)
   const [ignored, setIgnored] = useState<string[]>([])
   const [pngUrl, setPngUrl] = useState<string | null>(null)
   const exportRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    api.getAttendanceDetail(attendanceId)
+    api.getAttendanceDetail(attendanceId, raw)
       .then(d => { setDetail(d); setIgnored(d.meta.ignored) })
       .catch(e => Toast.error((e as Error).message))
-  }, [attendanceId])
+  }, [attendanceId, raw])
 
   if (!detail) return <Spin />
   const stats = aggregateAttendance(detail.results, ignored)
   const allFactions = [...new Set(detail.results.map(r => r.faction))]
-  const subtitle = `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}`
+  const subtitle = detail.meta.mergeCount > 1
+    ? `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}（合并 ${detail.meta.mergeCount} 份考勤）`
+    : `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}`
   const absenteeFactions = sortedAbsenteeFactions(stats.factions)
   const model = { kind: 'attendance' as const, title: allianceName ? `${allianceName} · 考勤报告` : '考勤报告', subtitle, ignored, stats }
 
   const toggle = async (list: string[]): Promise<void> => {
     const prev = ignored
     setIgnored(list)
-    if (isLatest) {
+    if (isLatest && !raw) {
       try {
         await api.updateIgnored(seasonId, attendanceId, list)
       } catch (e) {
@@ -79,10 +81,14 @@ export default function ResultPage({ attendanceId, seasonId, isLatest, allianceN
       <Panel delay={60}>
         <div className="result-toolbar">
           <span className="toolbar-label">忽略门阀</span>
-          <CheckboxGroup direction="horizontal" value={ignored} onChange={v => toggle(v as string[])} options={allFactions} disabled={!isLatest} />
+          <CheckboxGroup direction="horizontal" value={ignored} onChange={v => toggle(v as string[])} options={allFactions} disabled={!isLatest || raw} />
           <span style={{ flex: 1 }} />
-          <Button theme="solid" type="primary" icon={<IconDownload />} onClick={exportPng}>生成 PNG 长图</Button>
-          <Button theme="solid" icon={<IconFile />} onClick={exportExcel}>生成 Excel</Button>
+          {!raw && (
+            <>
+              <Button theme="solid" type="primary" icon={<IconDownload />} onClick={exportPng}>生成 PNG 长图</Button>
+              <Button theme="solid" icon={<IconFile />} onClick={exportExcel}>生成 Excel</Button>
+            </>
+          )}
         </div>
       </Panel>
       <div className="charts-grid">

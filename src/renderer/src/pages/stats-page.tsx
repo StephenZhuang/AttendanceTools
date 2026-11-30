@@ -1,5 +1,5 @@
-import { IconClock, IconDownload, IconFile, IconHistogram, IconSearch, IconUserGroup } from '@douyinfe/semi-icons'
-import { Button, DatePicker, Modal, Radio, RadioGroup, Select, Space, Table, Toast } from '@douyinfe/semi-ui'
+import { IconClock, IconDownload, IconFile, IconHistogram, IconPlus, IconSearch, IconUserGroup } from '@douyinfe/semi-icons'
+import { Button, DatePicker, Modal, Radio, RadioGroup, Select, Space, Table, Tag, Toast } from '@douyinfe/semi-ui'
 import { toPng } from 'html-to-image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDisplay, formatLocal } from '../../../core/csv'
@@ -14,7 +14,42 @@ interface Props {
   isLatest: boolean
   allianceName: string
   active: boolean
-  onView: (attendanceId: number) => void
+  onView: (attendanceId: number, raw?: boolean) => void
+}
+
+interface HistoryRow extends AttendanceMeta {
+  key: string
+  isChild?: boolean
+  children?: HistoryRow[]
+}
+
+// spec §4 考勤合并：合并单元折叠为一行（区间取首末、忽略名单取末份），原单份作为子行仅展示
+function buildHistoryRows(list: AttendanceMeta[]): HistoryRow[] {
+  const groups = new Map<number, AttendanceMeta[]>()
+  for (const m of list) {
+    if (m.mergeGroupId === null) continue
+    const arr = groups.get(m.mergeGroupId) ?? []
+    arr.push(m)
+    groups.set(m.mergeGroupId, arr)
+  }
+  const rows: HistoryRow[] = []
+  const emitted = new Set<number>()
+  for (const m of list) {
+    if (m.mergeGroupId === null) {
+      rows.push({ ...m, key: `a-${m.id}` })
+      continue
+    }
+    if (emitted.has(m.mergeGroupId)) continue
+    emitted.add(m.mergeGroupId)
+    const g = groups.get(m.mergeGroupId)!
+    const last = g[g.length - 1]
+    rows.push({
+      ...g[0], key: `u-${m.mergeGroupId}`, id: m.mergeGroupId,
+      endTime: last.endTime, ignored: last.ignored, mergeCount: g.length,
+      children: g.map(x => ({ ...x, key: `a-${x.id}`, isChild: true }))
+    })
+  }
+  return rows
 }
 
 // 「当前时间」内置节点的哨兵值：查询时才解析为实际时刻
@@ -27,6 +62,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
   const [nodeEnd, setNodeEnd] = useState<string | null>(NOW_NODE)
   const [nodes, setNodes] = useState<NodeMarker[]>([])
   const [history, setHistory] = useState<AttendanceMeta[]>([])
+  const [selected, setSelected] = useState<string[]>([])
   const [stats, setStats] = useState<RangeStats | null>(null)
   const [label, setLabel] = useState('')
   const [queriedRange, setQueriedRange] = useState<TimeRange | null>(null)
@@ -42,6 +78,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
       if (my !== seq.current) return
       setNodes(ns)
       setHistory(hs)
+      setSelected([])
     } catch (e) {
       Toast.error((e as Error).message)
     }
@@ -91,12 +128,49 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
     }
   }
 
-  const remove = (id: number): void => {
+  const remove = (row: HistoryRow): void => {
     Modal.confirm({
-      title: '删除考勤', content: '删除后相关统计自动回滚，成员档案保留。确定删除？',
+      title: '删除考勤',
+      content: row.mergeCount > 1
+        ? `删除整个合并考勤？组内 ${row.mergeCount} 份考勤将一并删除，相关统计自动回滚。确定删除？`
+        : '删除后相关统计自动回滚，成员档案保留。确定删除？',
       onOk: async () => {
         try {
-          await api.deleteAttendance(seasonId, id)
+          await api.deleteAttendance(seasonId, row.id)
+          await reload()
+          if (stats) await query()
+        } catch (e) {
+          Toast.error((e as Error).message)
+        }
+      }
+    })
+  }
+
+  const mergeSelected = (): void => {
+    if (selected.length < 2) { Toast.warning('请选择至少两份考勤'); return }
+    const ids = selected.map(k => Number(k.slice(2)))
+    Modal.confirm({
+      title: '合并考勤',
+      content: `将选中的 ${selected.length} 项合并为一次考勤统计？合并后按首末两份快照比对判定出勤，原各份仅展示、不计入统计。`,
+      onOk: async () => {
+        try {
+          await api.mergeAttendances(seasonId, ids)
+          await reload()
+          if (stats) await query()
+        } catch (e) {
+          Toast.error((e as Error).message)
+        }
+      }
+    })
+  }
+
+  const unmerge = (row: HistoryRow): void => {
+    Modal.confirm({
+      title: '解除合并',
+      content: `解除后组内 ${row.mergeCount} 份考勤将恢复各自独立计入统计。确认解除？`,
+      onOk: async () => {
+        try {
+          await api.unmergeAttendance(seasonId, row.id)
           await reload()
           if (stats) await query()
         } catch (e) {
@@ -196,18 +270,35 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
         {pngUrl && <img src={pngUrl} alt="统计长图" style={{ width: '100%', display: 'block', borderRadius: 8 }} />}
       </Modal>
       <Panel delay={stats ? 180 : 60}>
-        <PanelTitle icon={<IconClock />} tint="amber">考勤历史</PanelTitle>
-        <Table rowKey="id" pagination={false} dataSource={history} columns={[
-          { title: '开始', dataIndex: 'startTime', render: (v: string) => formatDisplay(v) },
-          { title: '结束', dataIndex: 'endTime', render: (v: string) => formatDisplay(v) },
-          { title: '忽略门阀', dataIndex: 'ignored', render: (v: string[]) => v.join('、') || '无' },
-          { title: '操作', render: (_: unknown, r: AttendanceMeta) => (
-            <Space>
-              <Button size="small" onClick={() => onView(r.id)}>查看</Button>
-              {isLatest && <Button size="small" type="danger" onClick={() => remove(r.id)}>删除</Button>}
-            </Space>
-          ) }
-        ]} />
+        <PanelTitle icon={<IconClock />} tint="amber" extra={
+          isLatest
+            ? <Button size="small" icon={<IconPlus />} disabled={selected.length < 2} onClick={mergeSelected}>合并考勤</Button>
+            : undefined
+        }>考勤历史</PanelTitle>
+        <Table rowKey="key" pagination={false} dataSource={buildHistoryRows(history)}
+          rowSelection={isLatest ? {
+            selectedRowKeys: selected,
+            onChange: keys => setSelected((keys ?? []).map(String)),
+            getCheckboxProps: (r?: HistoryRow) => ({ disabled: r?.isChild === true })
+          } : undefined}
+          columns={[
+            { title: '开始', dataIndex: 'startTime', render: (v: string) => formatDisplay(v) },
+            { title: '结束', dataIndex: 'endTime', render: (v: string) => formatDisplay(v) },
+            { title: '忽略门阀', dataIndex: 'ignored', render: (v: string[]) => v.join('、') || '无' },
+            {
+              title: '合并',
+              render: (_: unknown, r: HistoryRow) => r.isChild
+                ? <Tag color="grey">已合并·仅展示</Tag>
+                : r.mergeCount > 1 ? <Tag color="blue">合并 {r.mergeCount} 份</Tag> : null
+            },
+            { title: '操作', render: (_: unknown, r: HistoryRow) => (
+              <Space>
+                <Button size="small" onClick={() => onView(r.id, r.isChild === true)}>查看</Button>
+                {isLatest && !r.isChild && r.mergeGroupId !== null && <Button size="small" onClick={() => unmerge(r)}>解除合并</Button>}
+                {isLatest && !r.isChild && <Button size="small" type="danger" onClick={() => remove(r)}>删除</Button>}
+              </Space>
+            ) }
+          ]} />
       </Panel>
     </Space>
   )
