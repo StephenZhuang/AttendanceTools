@@ -38,7 +38,7 @@ export default function App(): JSX.Element {
         content: (
           <span>
             新版本 v{s.newVersion} 已就绪，
-            <a style={{ cursor: 'pointer' }} onClick={() => void api.installUpdate()}>重启安装</a>
+            <Button theme="borderless" type="primary" size="small" style={{ height: 'auto', padding: 0 }} onClick={() => void api.installUpdate()}>重启安装</Button>
           </span>
         ),
         duration: 10

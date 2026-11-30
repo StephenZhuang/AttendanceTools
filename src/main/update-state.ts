@@ -20,7 +20,7 @@ export function applyUpdateEvent(status: UpdateStatus, event: UpdateEvent): Upda
       return { ...status, percent }
     }
     case 'downloaded':
-      return { state: 'ready', currentVersion: status.currentVersion, newVersion: event.newVersion }
+      return status.state === 'ready' ? status : { state: 'ready', currentVersion: status.currentVersion, newVersion: event.newVersion }
     case 'error':
       if (status.state === 'ready' || status.state === 'error') return status
       return { state: 'error', currentVersion: status.currentVersion }

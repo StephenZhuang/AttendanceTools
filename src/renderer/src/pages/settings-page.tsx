@@ -115,7 +115,7 @@ export default function SettingsPage({ alliances, allianceId, seasons, seasonId,
   }, [])
 
   useEffect(() => {
-    void api.getUpdateStatus().then(setUpdateStatus)
+    void api.getUpdateStatus().then(setUpdateStatus).catch(e => Toast.error((e as Error).message))
     return api.onUpdateStatus(setUpdateStatus)
   }, [])
 
