@@ -273,22 +273,59 @@ export class Repo {
 
   updateIgnored(seasonId: number, id: number, ignored: string[]): void {
     this.assertAttendanceInSeason(seasonId, id)
-    this.run('UPDATE attendance SET ignored = ? WHERE id = ?', [JSON.stringify(ignored), id])
+    const row = this.all('SELECT merge_group_id FROM attendance WHERE id = ?', [id])[0]
+    const gid = (row.merge_group_id as number | null) ?? null
+    // spec §4 考勤合并：有效忽略名单存在组内最后一份（按时间）上
+    const target = gid === null
+      ? id
+      : (this.all('SELECT id FROM attendance WHERE merge_group_id = ? AND deleted = 0 ORDER BY start_time DESC, id DESC LIMIT 1', [gid])[0].id as number)
+    this.run('UPDATE attendance SET ignored = ? WHERE id = ?', [JSON.stringify(ignored), target])
   }
 
   deleteAttendance(seasonId: number, id: number): void {
     this.assertAttendanceInSeason(seasonId, id)
-    // 软删除：快照与原始 CSV 留档保留，数据跟人走
-    this.run('UPDATE attendance SET deleted = 1 WHERE id = ?', [id])
+    const row = this.all('SELECT merge_group_id FROM attendance WHERE id = ?', [id])[0]
+    const gid = (row.merge_group_id as number | null) ?? null
+    // spec §4 考勤合并：删除以合并单元为单位，整组软删除；快照与原始 CSV 留档保留
+    if (gid !== null) this.run('UPDATE attendance SET deleted = 1 WHERE merge_group_id = ?', [gid])
+    else this.run('UPDATE attendance SET deleted = 1 WHERE id = ?', [id])
   }
 
-  // 合并/解除合并写操作在后续任务实现，本任务先占位以满足 Api 类型契约
-  mergeAttendances(_seasonId: number, _ids: number[]): void {
-    throw new Error('合并考勤尚未实现')
+  // spec §4 考勤合并：选中的考勤单元必须连续（按时间相邻），合并组整体参与；组标识取组内最小 id
+  mergeAttendances(seasonId: number, ids: number[]): void {
+    this.batch(() => {
+      const rows = this.all('SELECT id, merge_group_id FROM attendance WHERE season_id = ? AND deleted = 0 ORDER BY start_time, id', [seasonId])
+      const byId = new Map(rows.map(r => [r.id as number, r]))
+      for (const id of ids) if (!byId.has(id)) throw new Error('考勤不存在或已删除')
+      const unitKey = (r: Row): number => (r.merge_group_id as number | null) ?? (r.id as number)
+      const unitRows = new Map<number, number[]>()
+      for (const r of rows) {
+        const k = unitKey(r)
+        const list = unitRows.get(k) ?? []
+        list.push(r.id as number)
+        unitRows.set(k, list)
+      }
+      // 选中的任一行都代表其所属单元整体（组内单份不可拆出；UI 已禁用子行勾选，此处兜底）
+      const selectedUnits = new Set(ids.map(id => unitKey(byId.get(id)!)))
+      if (selectedUnits.size < 2) throw new Error('至少选择两份考勤')
+      const order = [...unitRows.keys()]
+      const positions = [...selectedUnits].map(k => order.indexOf(k)).sort((a, b) => a - b)
+      if (positions[positions.length - 1] - positions[0] + 1 !== positions.length) {
+        throw new Error('只能合并连续的考勤，中间不能间隔其他考勤')
+      }
+      const groupId = Math.min(...[...selectedUnits].flatMap(k => unitRows.get(k)!))
+      for (const k of selectedUnits) {
+        for (const rid of unitRows.get(k)!) this.run('UPDATE attendance SET merge_group_id = ? WHERE id = ?', [groupId, rid])
+      }
+    })
   }
 
-  unmergeAttendance(_seasonId: number, _id: number): void {
-    throw new Error('解除合并尚未实现')
+  unmergeAttendance(seasonId: number, id: number): void {
+    this.assertAttendanceInSeason(seasonId, id)
+    const row = this.all('SELECT merge_group_id FROM attendance WHERE id = ?', [id])[0]
+    const gid = (row.merge_group_id as number | null) ?? null
+    if (gid === null) throw new Error('该考勤未合并')
+    this.run('UPDATE attendance SET merge_group_id = NULL WHERE merge_group_id = ?', [gid])
   }
 
   getLastIgnored(allianceId: number): string[] {

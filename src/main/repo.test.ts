@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { decodeCsv, parseMembers } from '../core/csv'
-import type { MemberRow, Season, UploadInput } from '../shared/types'
+import type { AttendanceMeta, MemberRow, Season, UploadInput } from '../shared/types'
 import { openDb } from './db'
 import { Repo } from './repo'
 
@@ -438,5 +438,82 @@ describe('管理操作：改名与删除', () => {
     expect(repo.listSeasons(a.id)).toEqual([])
     expect(repo.listMembers(a.id)).toEqual([])
     expect(repo.listSeasons(b.id).length).toBe(1)
+  })
+})
+
+describe('考勤合并：写操作', () => {
+  async function threeUnmerged(): Promise<{ repo: Repo; allianceId: number; seasonId: number; metas: AttendanceMeta[] }> {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('M')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const metas = [0, 1, 2].map(i => repo.createAttendance(s.id,
+      `2026-11-02T${String(8 + i * 2).padStart(2, '0')}:00:00`, `2026-11-02T${String(9 + i * 2).padStart(2, '0')}:00:00`, [],
+      syntheticUpload(`2026-11-02T${String(8 + i * 2).padStart(2, '0')}:00:00`, [makeRow('甲', 10 + i * 10, 'F1')]),
+      syntheticUpload(`2026-11-02T${String(9 + i * 2).padStart(2, '0')}:00:00`, [makeRow('甲', 20 + i * 10, 'F1')])))
+    return { repo, allianceId: a.id, seasonId: s.id, metas }
+  }
+
+  it('合并设置组标识为组内最小 id，列表携带组字段', async () => {
+    const { repo, seasonId, metas } = await threeUnmerged()
+    repo.mergeAttendances(seasonId, [metas[0].id, metas[1].id])
+    const list = repo.listAttendances(seasonId)
+    expect(list.map(x => x.mergeGroupId)).toEqual([metas[0].id, metas[0].id, null])
+    expect(list.map(x => x.mergeCount)).toEqual([2, 2, 1])
+  })
+
+  it('连续性校验：最少两份且必须相邻', async () => {
+    const { repo, seasonId, metas } = await threeUnmerged()
+    expect(() => repo.mergeAttendances(seasonId, [metas[0].id])).toThrow(/至少选择两份/)
+    expect(() => repo.mergeAttendances(seasonId, [metas[0].id, metas[2].id])).toThrow(/连续/)
+  })
+
+  it('组扩展：合并组作为整体可再与相邻考勤合并，组标识取新最小值', async () => {
+    const { repo, seasonId, metas } = await threeUnmerged()
+    repo.mergeAttendances(seasonId, [metas[1].id, metas[2].id])
+    repo.mergeAttendances(seasonId, [metas[2].id, metas[0].id])
+    const list = repo.listAttendances(seasonId)
+    expect(list.map(x => x.mergeGroupId)).toEqual([metas[0].id, metas[0].id, metas[0].id])
+    expect(list.map(x => x.mergeCount)).toEqual([3, 3, 3])
+  })
+
+  it('考勤次数按合并单元计 1 次', async () => {
+    const { repo, allianceId, seasonId, metas } = await threeUnmerged()
+    repo.mergeAttendances(seasonId, [metas[0].id, metas[1].id, metas[2].id])
+    expect(repo.listSeasons(allianceId)[0].attendanceCount).toBe(1)
+    expect(repo.listAlliances()[0].attendanceCount).toBe(1)
+  })
+
+  it('删除以合并单元为单位：整组软删除，快照留档', async () => {
+    const { repo, allianceId, seasonId, metas } = await threeUnmerged()
+    repo.mergeAttendances(seasonId, [metas[0].id, metas[1].id])
+    repo.deleteAttendance(seasonId, metas[0].id)
+    expect(repo.listAttendances(seasonId).map(x => x.id)).toEqual([metas[2].id])
+    const m = repo.listMembers(allianceId).find(x => x.name === '甲')!
+    expect(repo.getMemberSnapshots(m.id).length).toBe(6)
+  })
+
+  it('解除合并清空组标识，各份恢复独立', async () => {
+    const { repo, seasonId, metas } = await threeUnmerged()
+    repo.mergeAttendances(seasonId, [metas[0].id, metas[1].id])
+    repo.unmergeAttendance(seasonId, metas[1].id)
+    expect(repo.listAttendances(seasonId).map(x => x.mergeGroupId)).toEqual([null, null, null])
+    expect(() => repo.unmergeAttendance(seasonId, metas[2].id)).toThrow(/未合并/)
+  })
+
+  it('合并单元忽略名单写到组内最后一份', async () => {
+    const repo = await freshRepo()
+    const a = repo.createAlliance('M')
+    const s = repo.createSeason(a.id, 'S1', '2026-11-01T00:00:00')
+    const m1 = repo.createAttendance(s.id, '2026-11-02T08:00:00', '2026-11-02T09:00:00', ['桃'],
+      syntheticUpload('2026-11-02T08:00:00', [makeRow('甲', 10, 'F1')]),
+      syntheticUpload('2026-11-02T09:00:00', [makeRow('甲', 20, 'F1')]))
+    const m2 = repo.createAttendance(s.id, '2026-11-02T10:00:00', '2026-11-02T11:00:00', ['蜀'],
+      syntheticUpload('2026-11-02T10:00:00', [makeRow('甲', 20, 'F1')]),
+      syntheticUpload('2026-11-02T11:00:00', [makeRow('甲', 30, 'F1')]))
+    repo.mergeAttendances(s.id, [m1.id, m2.id])
+    repo.updateIgnored(s.id, m1.id, ['无门阀'])
+    const rows = repo.listAttendances(s.id)
+    expect(rows[0].ignored).toEqual(['桃'])
+    expect(rows[1].ignored).toEqual(['无门阀'])
   })
 })
