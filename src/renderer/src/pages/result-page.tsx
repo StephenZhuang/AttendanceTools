@@ -1,13 +1,16 @@
-import { IconDownload, IconFile, IconHistogram } from '@douyinfe/semi-icons'
-import { Button, CheckboxGroup, Space, Spin, Table, Toast, Typography } from '@douyinfe/semi-ui'
+import { IconDownload, IconFile, IconHistogram, IconStar, IconUserGroup } from '@douyinfe/semi-icons'
+import { Button, CheckboxGroup, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui'
 import { toPng } from 'html-to-image'
 import { useEffect, useRef, useState } from 'react'
 import { aggregateAttendance } from '../../../core/stats'
 import { formatDisplay } from '../../../core/csv'
 import type { AttendanceDetail } from '../../../shared/types'
 import { api } from '../api'
+import AbsenteeCard from '../components/absentee-card'
+import { buildMeritRows, buildRateRows, sortedAbsenteeFactions } from '../components/attendance-blocks'
 import ExportView from '../components/export-view'
-import { HeroRate, Panel, PanelTitle, RateBar } from '../components/ui'
+import RankRows from '../components/rank-rows'
+import { HeroRate, Panel, PanelTitle } from '../components/ui'
 
 interface Props { attendanceId: number; seasonId: number; isLatest: boolean }
 
@@ -25,7 +28,9 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
   if (!detail) return <Spin />
   const stats = aggregateAttendance(detail.results, ignored)
   const allFactions = [...new Set(detail.results.map(r => r.faction))]
-  const model = { kind: 'attendance' as const, title: '三战考勤', subtitle: `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}`, stats }
+  const subtitle = `${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)}`
+  const absenteeFactions = sortedAbsenteeFactions(stats.factions)
+  const model = { kind: 'attendance' as const, title: '考勤报告', subtitle, ignored, stats }
 
   const toggle = async (list: string[]): Promise<void> => {
     const prev = ignored
@@ -59,29 +64,50 @@ export default function ResultPage({ attendanceId, seasonId, isLatest }: Props):
 
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
-      <HeroRate rate={stats.rate} caption="全盟出勤率"
-        sub={`${formatDisplay(detail.meta.startTime)} ~ ${formatDisplay(detail.meta.endTime)} · 出勤 ${stats.attended}/${stats.eligible} 人`} />
+      <HeroRate
+        rate={stats.rate}
+        caption="全盟出勤率"
+        sub={subtitle}
+        side={[
+          { label: '应勤人数', value: stats.eligible },
+          { label: '出勤', value: stats.attended },
+          { label: '缺勤', value: stats.eligible - stats.attended }
+        ]}
+      />
       <Panel delay={60}>
-        <PanelTitle icon={<IconHistogram />} extra={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-            <span>忽略门阀（仅本次）：</span>
-            <CheckboxGroup direction="horizontal" value={ignored} onChange={v => toggle(v as string[])} options={allFactions} disabled={!isLatest} />
-          </span>
-        }>门阀统计</PanelTitle>
-        <Table rowKey="faction" pagination={false} dataSource={stats.factions} columns={[
-          { title: '门阀', dataIndex: 'faction' },
-          { title: '应考勤', dataIndex: 'eligible' },
-          { title: '出勤', dataIndex: 'attended' },
-          { title: '出勤率', dataIndex: 'rate', render: (v: number) => <RateBar rate={v} /> },
-          { title: '平均增加战功（仅出勤者）', dataIndex: 'avgDelta', render: (v: number) => Math.round(v) },
-          { title: '缺勤名单', dataIndex: 'absentees', render: (v: string[]) => v.join('、') || '无' }
-        ]} />
-        {stats.newcomers.length > 0 && <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 12 }}>新增（不计本次）：{stats.newcomers.join('、')}</Typography.Text>}
-        {stats.leavers.length > 0 && <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 4 }}>退盟（剔除）：{stats.leavers.join('、')}</Typography.Text>}
-        <div className="panel-actions">
+        <div className="result-toolbar">
+          <span className="toolbar-label">忽略门阀</span>
+          <CheckboxGroup direction="horizontal" value={ignored} onChange={v => toggle(v as string[])} options={allFactions} disabled={!isLatest} />
+          <span style={{ flex: 1 }} />
           <Button theme="solid" type="primary" icon={<IconDownload />} onClick={exportPng}>生成 PNG 长图</Button>
           <Button theme="solid" icon={<IconFile />} onClick={exportExcel}>生成 Excel</Button>
         </div>
+      </Panel>
+      <div className="charts-grid">
+        <Panel delay={90}>
+          <PanelTitle icon={<IconHistogram />}>门阀出勤率排名</PanelTitle>
+          <RankRows rows={buildRateRows(stats.factions)} />
+        </Panel>
+        <Panel delay={120}>
+          <PanelTitle icon={<IconStar />} tint="cyan">门阀新增战功排名</PanelTitle>
+          <RankRows rows={buildMeritRows(stats.factions)} />
+        </Panel>
+      </div>
+      <Panel delay={150}>
+        <PanelTitle icon={<IconUserGroup />} tint="amber">缺勤名单</PanelTitle>
+        {absenteeFactions.length > 0 ? (
+          <div className="absentee-grid">
+            {absenteeFactions.map(f => <AbsenteeCard key={f.faction} faction={f} />)}
+          </div>
+        ) : (
+          <Typography.Text type="tertiary">无</Typography.Text>
+        )}
+        {(stats.newcomers.length > 0 || stats.leavers.length > 0) && (
+          <div className="result-footnote">
+            {stats.newcomers.length > 0 && <span>新增：{stats.newcomers.join('、')}</span>}
+            {stats.leavers.length > 0 && <span>退盟：{stats.leavers.join('、')}</span>}
+          </div>
+        )}
       </Panel>
       <div ref={exportRef} style={{ position: 'fixed', left: -10000, top: 0 }}>
         <ExportView model={model} />

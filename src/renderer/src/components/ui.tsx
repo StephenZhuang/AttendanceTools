@@ -22,12 +22,31 @@ export function PanelTitle({ icon, tint = 'blue', extra, children }: {
   )
 }
 
-export function HeroRate({ rate, caption, sub }: { rate: number; caption: string; sub?: ReactNode }): JSX.Element {
+export interface HeroSideStat {
+  label: string
+  value: number | string
+}
+
+export function HeroRate({ rate, caption, sub, side }: {
+  rate: number
+  caption: string
+  sub?: ReactNode
+  side?: HeroSideStat[]
+}): JSX.Element {
   return (
     <div className="hero-stat">
-      <div className="hero-label">{caption}</div>
-      <div className="hero-num">{(rate * 100).toFixed(1)}<span className="hero-unit">%</span></div>
-      {sub && <div className="hero-sub">{sub}</div>}
+      <div>
+        <div className="hero-label">{caption}</div>
+        <div className="hero-num">{(rate * 100).toFixed(1)}<span className="hero-unit">%</span></div>
+        {sub && <div className="hero-sub">{sub}</div>}
+      </div>
+      {side && side.length > 0 && (
+        <div className="hero-side">
+          {side.map(item => (
+            <div key={item.label}><b>{item.value}</b><span>{item.label}</span></div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
