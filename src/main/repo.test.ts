@@ -517,3 +517,89 @@ describe('考勤合并：写操作', () => {
     expect(rows[1].ignored).toEqual(['无门阀'])
   })
 })
+
+describe('考勤合并：查询折叠', () => {
+  // a: 甲 10→20；b: 甲 20→35；c: 甲 35→40；乙全程 100 未动；a 忽略「桃」、c 忽略「蜀」
+  async function merged(): Promise<{ repo: Repo; allianceId: number; seasonId: number; a: AttendanceMeta; b: AttendanceMeta; c: AttendanceMeta }> {
+    const repo = await freshRepo()
+    const al = repo.createAlliance('M')
+    const s = repo.createSeason(al.id, 'S1', '2026-11-01T00:00:00')
+    const a = repo.createAttendance(s.id, '2026-11-02T08:00:00', '2026-11-02T09:00:00', ['桃'],
+      syntheticUpload('2026-11-02T08:00:00', [makeRow('甲', 10, 'F1'), makeRow('乙', 100, 'F1')]),
+      syntheticUpload('2026-11-02T09:00:00', [makeRow('甲', 20, 'F1'), makeRow('乙', 100, 'F1')]))
+    const b = repo.createAttendance(s.id, '2026-11-02T10:00:00', '2026-11-02T11:00:00', [],
+      syntheticUpload('2026-11-02T10:00:00', [makeRow('甲', 20, 'F1'), makeRow('乙', 100, 'F1')]),
+      syntheticUpload('2026-11-02T11:00:00', [makeRow('甲', 35, 'F1'), makeRow('乙', 100, 'F1')]))
+    const c = repo.createAttendance(s.id, '2026-11-02T12:00:00', '2026-11-02T13:00:00', ['蜀'],
+      syntheticUpload('2026-11-02T12:00:00', [makeRow('甲', 35, 'F1'), makeRow('乙', 100, 'F1')]),
+      syntheticUpload('2026-11-02T13:00:00', [makeRow('甲', 40, 'F1'), makeRow('乙', 100, 'F1')]))
+    repo.mergeAttendances(s.id, [a.id, b.id, c.id])
+    return { repo, allianceId: al.id, seasonId: s.id, a, b, c }
+  }
+  const full = { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' }
+
+  it('合并单元取首末快照比对：甲 10→40 出勤，乙全程未动缺勤', async () => {
+    const { repo, a } = await merged()
+    const d = repo.getAttendanceDetail(a.id)
+    expect(d.meta.mergeGroupId).toBe(a.id)
+    expect(d.meta.mergeCount).toBe(3)
+    expect(d.meta.startTime).toBe('2026-11-02T08:00:00')
+    expect(d.meta.endTime).toBe('2026-11-02T13:00:00')
+    const jia = d.results.find(r => r.name === '甲')!
+    expect(jia.status).toBe('attended')
+    expect(jia.meritBefore).toBe(10)
+    expect(jia.meritAfter).toBe(40)
+    expect(d.results.find(r => r.name === '乙')!.status).toBe('absent')
+  })
+
+  it('有效忽略名单取组内末份', async () => {
+    const { repo, a } = await merged()
+    expect(repo.getAttendanceDetail(a.id).meta.ignored).toEqual(['蜀'])
+  })
+
+  it('raw 读取单份自身结果，不折叠', async () => {
+    const { repo, b } = await merged()
+    const d = repo.getAttendanceDetail(b.id, true)
+    expect(d.meta.mergeCount).toBe(1)
+    expect(d.meta.startTime).toBe('2026-11-02T10:00:00')
+    expect(d.meta.endTime).toBe('2026-11-02T11:00:00')
+    expect(d.meta.ignored).toEqual([])
+    expect(d.results.find(r => r.name === '甲')!.delta).toBe(15)
+  })
+
+  it('范围统计按合并单元计 1 次，整体区间落入才计入', async () => {
+    const { repo, seasonId } = await merged()
+    const stats = repo.getRangeStats(seasonId, full)
+    expect(stats.attendanceCount).toBe(1)
+    const narrowed = repo.getRangeStats(seasonId, { start: '2026-11-02T09:30:00', end: '2026-11-02T12:30:00' })
+    expect(narrowed.attendanceCount).toBe(0)
+  })
+
+  it('成员历史中合并单元占 1 格，按首末判定并携带份数', async () => {
+    const { repo, allianceId, seasonId, a } = await merged()
+    const h = repo.getSeasonMemberHistories(seasonId)
+    const ms = repo.listMembers(allianceId)
+    const jia = ms.find(m => m.name === '甲')!
+    const yi = ms.find(m => m.name === '乙')!
+    expect(h[jia.id]).toEqual([{ attendanceId: a.id, startTime: '2026-11-02T08:00:00', endTime: '2026-11-02T13:00:00', status: 'attended', mergeCount: 3 }])
+    expect(h[yi.id][0].status).toBe('absent')
+  })
+
+  it('组扩展后取整体首末', async () => {
+    const { repo, seasonId, a, c } = await merged()
+    const d = repo.createAttendance(seasonId, '2026-11-02T14:00:00', '2026-11-02T15:00:00', [],
+      syntheticUpload('2026-11-02T14:00:00', [makeRow('甲', 40, 'F1')]),
+      syntheticUpload('2026-11-02T15:00:00', [makeRow('甲', 50, 'F1')]))
+    repo.mergeAttendances(seasonId, [c.id, d.id])
+    const det = repo.getAttendanceDetail(a.id)
+    expect(det.meta.mergeCount).toBe(4)
+    expect(det.results.find(r => r.name === '甲')!.delta).toBe(40)
+  })
+
+  it('解除合并后各份恢复独立统计', async () => {
+    const { repo, seasonId, a } = await merged()
+    expect(repo.getRangeStats(seasonId, full).attendanceCount).toBe(1)
+    repo.unmergeAttendance(seasonId, a.id)
+    expect(repo.getRangeStats(seasonId, full).attendanceCount).toBe(3)
+  })
+})

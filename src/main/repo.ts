@@ -244,21 +244,39 @@ export class Repo {
     }
   }
 
-  getAttendanceDetail(id: number): AttendanceDetail {
-    const meta = this.toMeta(this.all('SELECT id, season_id, start_time, end_time, ignored, merge_group_id, created_at FROM attendance WHERE id = ?', [id])[0], 1)
-    const uploads = this.all('SELECT id, file_time FROM upload WHERE attendance_id = ? ORDER BY id', [id])
-    const loadRows = (uploadId: number): { rows: MemberRow[]; ids: Record<string, number> } => {
-      const snaps = this.all('SELECT * FROM member_snapshot WHERE upload_id = ?', [uploadId])
-      const ids: Record<string, number> = {}
-      const rows = snaps.map(s => {
-        ids[s.name as string] = s.member_id as number
-        return this.snapshotToRow(s)
-      })
-      return { rows, ids }
+  getAttendanceDetail(id: number, raw = false): AttendanceDetail {
+    const row = this.all('SELECT id, season_id, start_time, end_time, ignored, merge_group_id, created_at FROM attendance WHERE id = ?', [id])[0]
+    if (!row) throw new Error('考勤不存在')
+    const gid = (row.merge_group_id as number | null) ?? null
+    // spec §4 考勤合并：非 raw 读取折叠为单元；判定取首份较早快照 vs 末份较晚快照
+    const rows = raw || gid === null
+      ? [row]
+      : this.all('SELECT id, season_id, start_time, end_time, ignored, merge_group_id, created_at FROM attendance WHERE merge_group_id = ? AND deleted = 0 ORDER BY start_time, id', [gid])
+    const first = rows[0]
+    const last = rows[rows.length - 1]
+    const beforeUpload = this.all('SELECT id FROM upload WHERE attendance_id = ? ORDER BY id', [first.id as number])[0]
+    const afterUpload = this.all('SELECT id FROM upload WHERE attendance_id = ? ORDER BY id', [last.id as number])[1]
+    const b = this.loadUploadRows(beforeUpload.id as number)
+    const a = this.loadUploadRows(afterUpload.id as number)
+    const meta: AttendanceMeta = {
+      ...this.toMeta(raw ? row : first, raw ? 1 : rows.length),
+      id: raw ? id : (gid ?? id),
+      startTime: first.start_time as string,
+      endTime: last.end_time as string,
+      ignored: JSON.parse(last.ignored as string) as string[],
+      createdAt: first.created_at as string
     }
-    const b = loadRows(uploads[0].id as number)
-    const a = loadRows(uploads[1].id as number)
     return { meta, results: computeAttendance(b.rows, a.rows), memberIds: { ...b.ids, ...a.ids } }
+  }
+
+  private loadUploadRows(uploadId: number): { rows: MemberRow[]; ids: Record<string, number> } {
+    const snaps = this.all('SELECT * FROM member_snapshot WHERE upload_id = ?', [uploadId])
+    const ids: Record<string, number> = {}
+    const rows = snaps.map(s => {
+      ids[s.name as string] = s.member_id as number
+      return this.snapshotToRow(s)
+    })
+    return { rows, ids }
   }
 
   private snapshotToRow(s: Row): MemberRow {
@@ -360,7 +378,7 @@ export class Repo {
     const histories: Record<number, MemberHistoryEntry[]> = {}
     for (const id of memberIds) histories[id] = []
     const priority: MemberAttendanceStatus[] = ['attended', 'absent', 'ignored', 'new', 'left']
-    for (const meta of this.listAttendances(seasonId)) {
+    for (const meta of this.foldUnits(this.listAttendances(seasonId))) {
       const detail = this.getAttendanceDetail(meta.id)
       const ign = new Set(meta.ignored)
       const byMember = new Map<number, MemberAttendanceStatus>()
@@ -380,8 +398,33 @@ export class Repo {
     return histories
   }
 
+  // spec §4 考勤合并：同组考勤折叠为一个逻辑单元（首份区间起点、末份区间终点与忽略名单）
+  private foldUnits(metas: AttendanceMeta[]): AttendanceMeta[] {
+    const groups = new Map<number, AttendanceMeta[]>()
+    for (const m of metas) {
+      if (m.mergeGroupId === null) continue
+      const list = groups.get(m.mergeGroupId) ?? []
+      list.push(m)
+      groups.set(m.mergeGroupId, list)
+    }
+    const units: AttendanceMeta[] = []
+    const emitted = new Set<number>()
+    for (const m of metas) {
+      if (m.mergeGroupId === null) {
+        units.push(m)
+        continue
+      }
+      if (emitted.has(m.mergeGroupId)) continue
+      emitted.add(m.mergeGroupId)
+      const rows = groups.get(m.mergeGroupId)!
+      const last = rows[rows.length - 1]
+      units.push({ ...rows[0], id: m.mergeGroupId, endTime: last.endTime, ignored: last.ignored, mergeCount: rows.length })
+    }
+    return units
+  }
+
   getRangeStats(seasonId: number, range: { start: string; end: string }): RangeStats {
-    const atts = this.listAttendances(seasonId).filter(a => inRange(a, range))
+    const atts = this.foldUnits(this.listAttendances(seasonId)).filter(a => inRange(a, range))
     const perAtt = atts.map(meta => {
       const detail = this.getAttendanceDetail(meta.id)
       return { meta, detail, stats: aggregateAttendance(detail.results, meta.ignored) }
