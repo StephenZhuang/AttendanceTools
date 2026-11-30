@@ -63,6 +63,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
   const [nodes, setNodes] = useState<NodeMarker[]>([])
   const [history, setHistory] = useState<AttendanceMeta[]>([])
   const [selected, setSelected] = useState<string[]>([])
+  const [mergeMode, setMergeMode] = useState(false)
   const [stats, setStats] = useState<RangeStats | null>(null)
   const [label, setLabel] = useState('')
   const [queriedRange, setQueriedRange] = useState<TimeRange | null>(null)
@@ -79,6 +80,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
       setNodes(ns)
       setHistory(hs)
       setSelected([])
+      setMergeMode(false)
     } catch (e) {
       Toast.error((e as Error).message)
     }
@@ -91,6 +93,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
     setTimeRange(null)
     setNodeStart(seasonStartTime)
     setNodeEnd(NOW_NODE)
+    setMergeMode(false)
   }, [reload, seasonStartTime])
 
   useEffect(() => { if (active) reload() }, [active, reload])
@@ -164,6 +167,11 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
     })
   }
 
+  const cancelMerge = (): void => {
+    setMergeMode(false)
+    setSelected([])
+  }
+
   const unmerge = (row: HistoryRow): void => {
     Modal.confirm({
       title: '解除合并',
@@ -202,6 +210,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
   }
 
   const factionOptions = stats ? [...new Set(stats.members.map(m => m.faction))].sort((a, b) => a.localeCompare(b)) : []
+  const historyRows = buildHistoryRows(history)
 
   return (
     <Space vertical align="start" spacing="loose" style={{ width: '100%' }}>
@@ -272,11 +281,16 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
       <Panel delay={stats ? 180 : 60}>
         <PanelTitle icon={<IconClock />} tint="amber" extra={
           isLatest
-            ? <Button size="small" icon={<IconPlus />} disabled={selected.length < 2} onClick={mergeSelected}>合并考勤</Button>
+            ? mergeMode
+              ? <Space>
+                  <Button size="small" theme="solid" type="primary" disabled={selected.length < 2} onClick={mergeSelected}>合并（{selected.length}）</Button>
+                  <Button size="small" onClick={cancelMerge}>取消</Button>
+                </Space>
+              : <Button size="small" icon={<IconPlus />} disabled={historyRows.length < 2} onClick={() => setMergeMode(true)}>合并考勤</Button>
             : undefined
         }>考勤历史</PanelTitle>
-        <Table rowKey="key" pagination={false} dataSource={buildHistoryRows(history)}
-          rowSelection={isLatest ? {
+        <Table rowKey="key" pagination={false} dataSource={historyRows}
+          rowSelection={isLatest && mergeMode ? {
             selectedRowKeys: selected,
             onChange: keys => setSelected((keys ?? []).map(String)),
             getCheckboxProps: (r?: HistoryRow) => ({ disabled: r?.isChild === true })
