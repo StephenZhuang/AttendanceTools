@@ -85,6 +85,7 @@ export default function App(): JSX.Element {
           setNewSeasonName('')
           setNewSeasonStart(null)
           await state.refreshSeasons()
+          await state.refreshAlliances()
         } catch (e) {
           Toast.error((e as Error).message)
         }
