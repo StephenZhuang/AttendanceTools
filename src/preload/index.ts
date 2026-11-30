@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { UPDATE_STATUS_CHANNEL, type Api, type UpdateStatus } from '../shared/types'
+import { UPDATE_STATUS_CHANNEL, type Api, type UpdateBridge, type UpdateStatus } from '../shared/types'
 
 type AsyncApi = { [K in keyof Api]: (...args: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> }
 
@@ -17,11 +17,12 @@ const api = Object.fromEntries(
   METHODS.map(m => [m, (...args: unknown[]) => ipcRenderer.invoke(`api:${m}`, ...args)])
 ) as AsyncApi
 
-contextBridge.exposeInMainWorld('api', {
-  ...api,
-  onUpdateStatus: (cb: (status: UpdateStatus) => void) => {
-    const listener = (_e: IpcRendererEvent, status: UpdateStatus): void => cb(status)
-    ipcRenderer.on(UPDATE_STATUS_CHANNEL, listener)
-    return () => { ipcRenderer.removeListener(UPDATE_STATUS_CHANNEL, listener) }
-  }
-})
+const onUpdateStatus: UpdateBridge['onUpdateStatus'] = cb => {
+  const listener = (_e: IpcRendererEvent, status: UpdateStatus): void => cb(status)
+  ipcRenderer.on(UPDATE_STATUS_CHANNEL, listener)
+  return () => { ipcRenderer.removeListener(UPDATE_STATUS_CHANNEL, listener) }
+}
+
+const bridge: AsyncApi & UpdateBridge = { ...api, onUpdateStatus }
+
+contextBridge.exposeInMainWorld('api', bridge)

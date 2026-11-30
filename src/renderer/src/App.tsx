@@ -1,6 +1,7 @@
 import { IconCalendar, IconCalendarClock, IconClose, IconHistogram, IconSave, IconSetting, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
 import { Button, DatePicker, Empty, Input, Layout, Modal, Nav, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui'
 import { useEffect, useState } from 'react'
+import type { UpdateStatus } from '../../shared/types'
 import { formatLocal } from '../../core/csv'
 import { api } from './api'
 import { useAppState } from './hooks/use-app-state'
@@ -32,8 +33,10 @@ export default function App(): JSX.Element {
   const allianceName = state.alliances.find(a => a.id === state.allianceId)?.name ?? ''
 
   useEffect(() => {
-    return api.onUpdateStatus(s => {
-      if (s.state !== 'ready') return
+    let shownVersion: string | null = null
+    const showReady = (s: UpdateStatus): void => {
+      if (s.state !== 'ready' || shownVersion === s.newVersion) return
+      shownVersion = s.newVersion
       Toast.info({
         content: (
           <span>
@@ -43,7 +46,10 @@ export default function App(): JSX.Element {
         ),
         duration: 10
       })
-    })
+    }
+    // 挂载时补种：下载可能在渲染进程订阅前已完成
+    void api.getUpdateStatus().then(showReady).catch(() => {})
+    return api.onUpdateStatus(showReady)
   }, [])
 
   if (!state.ready) return <div className="onboard-wrap"><Empty description="加载中" /></div>

@@ -36,7 +36,7 @@
    git checkout main && git merge develop && git push
    ```
 
-3. CI 自动执行：仅当 `package.json` 版本对应的 tag `vX.Y.Z` 不存在时才构建（先跑 typecheck + test）；mac（universal dmg+zip，签名+公证）与 win（x64 NSIS）并行构建，两平台都成功后创建 Release（直发非草稿）并打 tag。
+3. CI 自动执行：仅当 `package.json` 版本对应的 tag `vX.Y.Z` 不存在时才构建（先跑 typecheck + test）；mac（universal dmg+zip，签名+公证）与 win（x64 NSIS）并行构建，两平台都成功后 CI 先创建 draft Release、上传全部资产后再原子转正为非草稿（对外效果即直发）并打 tag。
 4. 在 Actions 页面观察结果；失败按《CI 失败恢复》处理。
 5. 发布后到 Releases 核对产物：`.dmg`、`.zip`、`latest-mac.yml`、`*Setup*.exe`、`latest.yml`。
 
@@ -89,8 +89,8 @@ GH_TOKEN=... npx electron-builder --win --x64 --publish always
 
 ## 本地免签名快速打包（仅自测，不用于发布）
 
-`forceCodeSigning: true` 已开启，本地无证书时必须覆盖为 false，否则报错：
+`forceCodeSigning: true` 已开启，本地无证书时必须覆盖为 false，否则报错；electron-builder 只打包 `out/` 中已构建的产物，需先 `npm run build`：
 
 ```bash
-npx electron-builder --mac --dir -c.mac.notarize=false -c.mac.identity=null -c.mac.forceCodeSigning=false
+npm run build && npx electron-builder --mac --dir -c.mac.notarize=false -c.mac.identity=null -c.mac.forceCodeSigning=false
 ```

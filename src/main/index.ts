@@ -34,7 +34,9 @@ async function bootstrap(): Promise<void> {
   const db = await openDb(wasm, existing)
   const repo = new Repo(db, () => fs.writeFileSync(dbPath, Buffer.from(db.export())))
   const update = new UpdateService(status => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(UPDATE_STATUS_CHANNEL, status)
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send(UPDATE_STATUS_CHANNEL, status)
+    }
   })
   registerIpc(repo, { dbBytes: () => db.export(), win: () => mainWindow, update })
   createWindow()

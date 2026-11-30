@@ -101,6 +101,11 @@ export interface PreviewResult {
 // 自动更新状态（主进程推送，spec §11）
 export const UPDATE_STATUS_CHANNEL = 'update:status'
 
+// 渲染进程订阅更新状态的桥接方法（preload 暴露）
+export interface UpdateBridge {
+  onUpdateStatus(cb: (status: UpdateStatus) => void): () => void
+}
+
 export type UpdateStatus =
   | { state: 'idle'; currentVersion: string }
   | { state: 'checking'; currentVersion: string }
