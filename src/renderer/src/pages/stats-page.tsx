@@ -15,11 +15,14 @@ interface Props {
   onView: (attendanceId: number) => void
 }
 
+// 「当前时间」内置节点的哨兵值：查询时才解析为实际时刻
+const NOW_NODE = '__now__'
+
 export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView }: Props): JSX.Element {
-  const [mode, setMode] = useState<'time' | 'node'>('time')
+  const [mode, setMode] = useState<'time' | 'node'>('node')
   const [timeRange, setTimeRange] = useState<TimeRange | null>(null)
-  const [nodeStart, setNodeStart] = useState<string | null>(null)
-  const [nodeEnd, setNodeEnd] = useState<string | null>(null)
+  const [nodeStart, setNodeStart] = useState<string | null>(seasonStartTime)
+  const [nodeEnd, setNodeEnd] = useState<string | null>(NOW_NODE)
   const [nodes, setNodes] = useState<NodeMarker[]>([])
   const [history, setHistory] = useState<AttendanceMeta[]>([])
   const [stats, setStats] = useState<RangeStats | null>(null)
@@ -45,20 +48,28 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
     reload()
     setStats(null)
     setQueriedRange(null)
+    setMode('node')
     setTimeRange(null)
-    setNodeStart(null)
-    setNodeEnd(null)
-  }, [reload])
+    setNodeStart(seasonStartTime)
+    setNodeEnd(NOW_NODE)
+  }, [reload, seasonStartTime])
 
   const nodeOptions = [
     { label: '赛季开始（内置）', value: seasonStartTime },
-    ...nodes.map(n => ({ label: n.name, value: n.time }))
+    ...nodes.map(n => ({ label: n.name, value: n.time })),
+    { label: '当前时间（内置）', value: NOW_NODE }
   ]
+
+  const resolveNode = (v: string): string => (v === NOW_NODE ? formatLocal(new Date()) : v)
+
+  const nodeLabel = (v: string | null): string => nodeOptions.find(o => o.value === v)?.label ?? formatDisplay(v ?? '')
 
   const currentRange = (): TimeRange | null => {
     if (mode === 'time') return timeRange
-    if (nodeStart && nodeEnd && nodeStart <= nodeEnd) return { start: nodeStart, end: nodeEnd }
-    return null
+    if (!nodeStart || !nodeEnd) return null
+    const start = resolveNode(nodeStart)
+    const end = resolveNode(nodeEnd)
+    return start <= end ? { start, end } : null
   }
 
   const query = async (): Promise<void> => {
@@ -70,7 +81,7 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, onView 
       if (my !== seq.current) return
       setStats(s)
       setQueriedRange(range)
-      setLabel(mode === 'time' ? `${formatDisplay(range.start)} ~ ${formatDisplay(range.end)}` : `${nodeOptions.find(o => o.value === range.start)?.label ?? formatDisplay(range.start)} → ${nodeOptions.find(o => o.value === range.end)?.label ?? formatDisplay(range.end)}`)
+      setLabel(mode === 'time' ? `${formatDisplay(range.start)} ~ ${formatDisplay(range.end)}` : `${nodeLabel(nodeStart)} → ${nodeLabel(nodeEnd)}`)
     } catch (e) {
       Toast.error((e as Error).message)
     }
