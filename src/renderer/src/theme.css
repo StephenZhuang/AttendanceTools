@@ -122,6 +122,33 @@ body {
   background: rgba(16, 24, 40, 0.05);
 }
 
+/* 结果视图：悬浮在导航栏右侧的关闭按钮 */
+.nav-wrap {
+  position: relative;
+}
+
+.result-close.semi-button.semi-button-borderless {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  color: #5b6478;
+  background: #fff;
+  border: 1px solid rgba(16, 24, 40, 0.06);
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.12);
+}
+
+.result-close.semi-button.semi-button-borderless:hover {
+  color: #17233d;
+  background: #f7f9fd;
+  transform: translateY(-50%);
+}
+
 .app-content {
   padding: 20px 28px 32px;
   overflow: auto;

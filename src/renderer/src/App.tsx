@@ -1,4 +1,4 @@
-import { IconCalendar, IconCalendarClock, IconHistogram, IconSave, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
+import { IconCalendar, IconCalendarClock, IconClose, IconHistogram, IconSave, IconUpload, IconUserGroup } from '@douyinfe/semi-icons'
 import { Button, Empty, Input, Layout, Nav, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui'
 import { useState } from 'react'
 import { api } from './api'
@@ -15,6 +15,7 @@ export default function App(): JSX.Element {
   const state = useAppState()
   const [page, setPage] = useState<PageKey>('upload')
   const [attendanceId, setAttendanceId] = useState<number | null>(null)
+  const [resultFrom, setResultFrom] = useState<'upload' | 'stats'>('upload')
   const [newName, setNewName] = useState('')
   const season = state.seasons.find(s => s.id === state.seasonId) ?? null
   const allianceName = state.alliances.find(a => a.id === state.allianceId)?.name ?? ''
@@ -63,25 +64,33 @@ export default function App(): JSX.Element {
         <div style={{ flex: 1 }} />
         <Button icon={<IconSave />} onClick={backup}>备份数据</Button>
       </Layout.Header>
-      <Nav mode="horizontal" className="app-nav" selectedKeys={[page]} onSelect={d => setPage(d.itemKey as PageKey)}
-        items={[
-          { itemKey: 'upload', text: '考勤', icon: <IconUpload /> },
-          { itemKey: 'stats', text: '统计', icon: <IconHistogram /> },
-          { itemKey: 'members', text: '成员', icon: <IconUserGroup /> },
-          { itemKey: 'season', text: '赛季', icon: <IconCalendar /> }
-        ]} />
+      <div className="nav-wrap">
+        <Nav mode="horizontal" className="app-nav" selectedKeys={[page === 'result' ? resultFrom : page]} onSelect={d => setPage(d.itemKey as PageKey)}
+          items={[
+            { itemKey: 'upload', text: '考勤', icon: <IconUpload /> },
+            { itemKey: 'stats', text: '统计', icon: <IconHistogram /> },
+            { itemKey: 'members', text: '成员', icon: <IconUserGroup /> },
+            { itemKey: 'season', text: '赛季', icon: <IconCalendar /> }
+          ]} />
+        {page === 'result' && (
+          <Button className="result-close" theme="borderless" icon={<IconClose size="large" />} title="关闭"
+            onClick={() => setPage(resultFrom)} />
+        )}
+      </div>
       <Layout.Content className="app-content">
         {page === 'upload' && (
           <UploadPage seasonId={state.seasonId} allianceId={state.allianceId} isLatest={season?.isLatest ?? false}
-            onCreated={id => { setAttendanceId(id); setPage('result') }} />
+            onCreated={id => { setAttendanceId(id); setResultFrom('upload'); setPage('result') }} />
         )}
         {page === 'result' && attendanceId !== null && state.seasonId !== null && (
           <ResultPage attendanceId={attendanceId} seasonId={state.seasonId} isLatest={season?.isLatest ?? false} allianceName={allianceName} />
         )}
-        {page === 'stats' && state.seasonId !== null && season && (
-          <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest} allianceName={allianceName}
-            onView={id => { setAttendanceId(id); setPage('result') }} />
-        )}
+        <div style={{ display: page === 'stats' ? 'block' : 'none' }}>
+          {state.seasonId !== null && season && (
+            <StatsPage seasonId={state.seasonId} seasonStartTime={season.startTime} isLatest={season.isLatest} allianceName={allianceName}
+              active={page === 'stats'} onView={id => { setAttendanceId(id); setResultFrom('stats'); setPage('result') }} />
+          )}
+        </div>
         {page === 'members' && <MembersPage allianceId={state.allianceId} />}
         {page === 'season' && (
           <SeasonPage allianceId={state.allianceId} seasonId={state.seasonId} seasonStartTime={season?.startTime ?? null}

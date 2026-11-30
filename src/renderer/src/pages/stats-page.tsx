@@ -13,13 +13,14 @@ interface Props {
   seasonStartTime: string
   isLatest: boolean
   allianceName: string
+  active: boolean
   onView: (attendanceId: number) => void
 }
 
 // 「当前时间」内置节点的哨兵值：查询时才解析为实际时刻
 const NOW_NODE = '__now__'
 
-export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianceName, onView }: Props): JSX.Element {
+export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianceName, active, onView }: Props): JSX.Element {
   const [mode, setMode] = useState<'time' | 'node'>('node')
   const [timeRange, setTimeRange] = useState<TimeRange | null>(null)
   const [nodeStart, setNodeStart] = useState<string | null>(seasonStartTime)
@@ -47,7 +48,6 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
   }, [seasonId])
 
   useEffect(() => {
-    reload()
     setStats(null)
     setQueriedRange(null)
     setMode('node')
@@ -55,6 +55,8 @@ export default function StatsPage({ seasonId, seasonStartTime, isLatest, allianc
     setNodeStart(seasonStartTime)
     setNodeEnd(NOW_NODE)
   }, [reload, seasonStartTime])
+
+  useEffect(() => { if (active) reload() }, [active, reload])
 
   const nodeOptions = [
     { label: '赛季开始（内置）', value: seasonStartTime },
