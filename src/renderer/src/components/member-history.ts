@@ -1,3 +1,4 @@
+import { memberRate } from '../../../core/stats'
 import type { MemberAttendanceStatus, MemberHistoryEntry } from '../../../shared/types'
 
 export const HISTORY_STATUS_LABEL: Record<MemberAttendanceStatus, string> = {
@@ -9,9 +10,7 @@ export const HISTORY_STATUS_LABEL: Record<MemberAttendanceStatus, string> = {
   none: '未参与该次考勤'
 }
 
-// spec §9/§6：出勤率 = 出勤 ÷ 应参与，仅出勤/缺勤计入，不计场次不计
+// spec §9/§6：出勤率 = 出勤 ÷ 应参与，仅出勤/缺勤计入，不计场次不计；口径复用 core/stats
 export function historySummary(entries: MemberHistoryEntry[]): { eligible: number; attended: number; rate: number } {
-  const eligible = entries.filter(e => e.status === 'attended' || e.status === 'absent').length
-  const attended = entries.filter(e => e.status === 'attended').length
-  return { eligible, attended, rate: eligible ? attended / eligible : 0 }
+  return memberRate(entries.map(e => e.status))
 }

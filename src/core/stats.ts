@@ -1,4 +1,10 @@
-import type { AttendanceStats, AttendanceStatus, FactionStats, MemberResult, TimeRange } from '../shared/types'
+import type {
+  AttendanceStats,
+  FactionStats,
+  MemberAttendanceStatus,
+  MemberResult,
+  TimeRange
+} from '../shared/types'
 
 // spec §5/§6：忽略门阀的成员不计出勤/缺勤/应参与；新人退盟名单同样过滤
 export function aggregateAttendance(results: MemberResult[], ignored: string[]): AttendanceStats {
@@ -38,7 +44,7 @@ export function averageRate(rates: number[]): number {
   return rates.length ? rates.reduce((s, r) => s + r, 0) / rates.length : 0
 }
 
-export function memberRate(statuses: AttendanceStatus[]): { eligible: number; attended: number; rate: number } {
+export function memberRate(statuses: MemberAttendanceStatus[]): { eligible: number; attended: number; rate: number } {
   const counted = statuses.filter(s => s === 'attended' || s === 'absent')
   const attended = counted.filter(s => s === 'attended').length
   return { eligible: counted.length, attended, rate: counted.length ? attended / counted.length : 0 }

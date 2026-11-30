@@ -1,4 +1,4 @@
-import { Empty, SideSheet, Tag, Tooltip } from '@douyinfe/semi-ui'
+import { Empty, SideSheet, Tag, Tooltip, Typography } from '@douyinfe/semi-ui'
 import { formatDisplay } from '../../../core/csv'
 import type { Member, MemberHistoryEntry } from '../../../shared/types'
 import { HISTORY_STATUS_LABEL, historySummary } from './member-history'
@@ -22,7 +22,11 @@ export default function MemberHistorySheet({ member, seasonName, entries, onClos
             <Empty description="本赛季暂无考勤记录" />
           ) : (
             <>
-              <HeroRate rate={summary.rate} caption="出勤率" sub={`出勤 ${summary.attended} / 应参与 ${summary.eligible}`} />
+              {summary.eligible === 0 ? (
+                <Typography.Text type="tertiary">本赛季无应参与场次</Typography.Text>
+              ) : (
+                <HeroRate rate={summary.rate} caption="出勤率" sub={`出勤 ${summary.attended} / 应参与 ${summary.eligible}`} />
+              )}
               <div className="history-grid">
                 {entries.map(e => (
                   <Tooltip key={e.attendanceId} content={
