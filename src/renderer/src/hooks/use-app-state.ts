@@ -13,7 +13,8 @@ export function useAppState(): {
   selectAlliance: (id: number) => Promise<void>
   selectSeason: (id: number) => void
   createAlliance: (name: string) => Promise<void>
-  refreshSeasons: () => Promise<void>
+  refreshSeasons: (opts?: { selectLatest?: boolean }) => Promise<void>
+  refreshAlliances: () => Promise<void>
 } {
   const [ready, setReady] = useState(false)
   const [alliances, setAlliances] = useState<Alliance[]>([])
@@ -36,16 +37,39 @@ export function useAppState(): {
     }
   }, [])
 
-  const refreshSeasons = useCallback(async () => {
+  const refreshSeasons = useCallback(async (opts?: { selectLatest?: boolean }) => {
     if (allianceId === null) return
     try {
       const list = await api.listSeasons(allianceId)
       setSeasons(list)
-      setSeasonId(list.length ? list[list.length - 1].id : null)
+      if (opts?.selectLatest === false) {
+        // spec §3 管理页：保留当前选中；被删时回退剩余最新
+        setSeasonId(cur => (cur !== null && list.some(s => s.id === cur)) ? cur : (list.length ? list[list.length - 1].id : null))
+      } else {
+        setSeasonId(list.length ? list[list.length - 1].id : null)
+      }
     } catch (e) {
       Toast.error((e as Error).message)
     }
   }, [allianceId])
+
+  // spec §3 管理页：改名后刷新列表保持选中；删除当前同盟后切到剩余第一个，无剩余回到创建引导
+  const refreshAlliances = useCallback(async () => {
+    try {
+      const list = await api.listAlliances()
+      setAlliances(list)
+      if (allianceId !== null && list.some(a => a.id === allianceId)) return
+      if (list.length) {
+        await selectAlliance(list[0].id)
+      } else {
+        setAllianceId(null)
+        setSeasons([])
+        setSeasonId(null)
+      }
+    } catch (e) {
+      Toast.error((e as Error).message)
+    }
+  }, [allianceId, selectAlliance])
 
   useEffect(() => {
     ;(async () => {
@@ -73,5 +97,5 @@ export function useAppState(): {
     }
   }, [selectAlliance])
 
-  return { ready, alliances, allianceId, seasons, seasonId, selectAlliance, selectSeason: setSeasonId, createAlliance, refreshSeasons }
+  return { ready, alliances, allianceId, seasons, seasonId, selectAlliance, selectSeason: setSeasonId, createAlliance, refreshSeasons, refreshAlliances }
 }
