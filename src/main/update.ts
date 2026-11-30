@@ -6,6 +6,7 @@ import { applyUpdateEvent, initialUpdateStatus } from './update-state'
 export class UpdateService {
   private status: UpdateStatus = initialUpdateStatus(app.getVersion())
   private started = false
+  private installing = false
 
   constructor(private readonly broadcast: (status: UpdateStatus) => void) {}
 
@@ -34,12 +35,15 @@ export class UpdateService {
   }
 
   install(): void {
-    if (this.status.state !== 'ready') return
+    if (this.installing || this.status.state !== 'ready') return
+    this.installing = true
     autoUpdater.quitAndInstall()
   }
 
   private emit(event: UpdateEvent): void {
-    this.status = applyUpdateEvent(this.status, event)
-    this.broadcast(this.status)
+    const next = applyUpdateEvent(this.status, event)
+    if (next === this.status) return
+    this.status = next
+    this.broadcast(next)
   }
 }

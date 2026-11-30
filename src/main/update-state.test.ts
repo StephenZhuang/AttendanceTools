@@ -53,4 +53,16 @@ describe('update-state', () => {
     const atTen = applyUpdateEvent(s, { type: 'progress', percent: 10 })
     expect(applyUpdateEvent(atTen, { type: 'progress', percent: 10.4 })).toBe(atTen)
   })
+
+  it('ready 后收到 error 保持就绪状态', () => {
+    let s: UpdateStatus = initialUpdateStatus('1.2.3')
+    s = applyUpdateEvent(s, { type: 'available', newVersion: '1.3.0' })
+    s = applyUpdateEvent(s, { type: 'downloaded', newVersion: '1.3.0' })
+    expect(applyUpdateEvent(s, { type: 'error' })).toBe(s)
+  })
+
+  it('连续 error 返回原状态', () => {
+    const e = applyUpdateEvent(initialUpdateStatus('1.2.3'), { type: 'error' })
+    expect(applyUpdateEvent(e, { type: 'error' })).toBe(e)
+  })
 })

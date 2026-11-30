@@ -6,6 +6,7 @@ import { openDb } from './db'
 import { registerIpc } from './ipc'
 import { Repo } from './repo'
 import { UpdateService } from './update'
+import { UPDATE_STATUS_CHANNEL } from '../shared/types'
 
 const req = createRequire(__filename)
 
@@ -23,6 +24,7 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
+  mainWindow.on('closed', () => { mainWindow = null })
 }
 
 async function bootstrap(): Promise<void> {
@@ -31,7 +33,9 @@ async function bootstrap(): Promise<void> {
   const existing = fs.existsSync(dbPath) ? new Uint8Array(fs.readFileSync(dbPath)) : undefined
   const db = await openDb(wasm, existing)
   const repo = new Repo(db, () => fs.writeFileSync(dbPath, Buffer.from(db.export())))
-  const update = new UpdateService(status => mainWindow?.webContents.send('update:status', status))
+  const update = new UpdateService(status => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(UPDATE_STATUS_CHANNEL, status)
+  })
   registerIpc(repo, { dbBytes: () => db.export(), win: () => mainWindow, update })
   createWindow()
   update.start()

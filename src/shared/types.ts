@@ -99,6 +99,8 @@ export interface PreviewResult {
 }
 
 // 自动更新状态（主进程推送，spec §11）
+export const UPDATE_STATUS_CHANNEL = 'update:status'
+
 export type UpdateStatus =
   | { state: 'idle'; currentVersion: string }
   | { state: 'checking'; currentVersion: string }
