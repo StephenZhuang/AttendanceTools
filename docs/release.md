@@ -20,6 +20,11 @@
 - mac 任务执行前有 `校验签名与公证凭据` preflight，缺任一 Secret 直接失败，不会空跑一次完整构建。
 - Windows 安装包不签名：用户首次安装出现 SmartScreen 提示属预期，引导「更多信息 → 仍要运行」。
 
+## 签名证书（Developer ID Application）
+
+- 证书：`Developer ID Application: Changzhou Onsoft Co., Ltd (L9VJC84TY6)`，2026-12-01 签发，**2027-12-31 到期**，到期前在 developer.apple.com 重新签发并更新 `CSC_LINK` / `CSC_KEY_PASSWORD`。
+- p12（含中间证书）与导出密码备份在本机 `~/Documents/attendance-codesign-backup/`（含私钥，勿提交仓库或上传网盘）。
+
 ## 日常发版步骤
 
 1. 在 develop 上升级版本号并提交：
