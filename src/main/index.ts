@@ -17,6 +17,8 @@ function createWindow(): void {
     width: 1280,
     height: 860,
     title: '三战考勤工具',
+    // 开发态窗口/任务栏图标；打包后的图标由 electron-builder 写入 exe/icns
+    icon: process.env.ELECTRON_RENDERER_URL ? path.join(__dirname, '../../build/icon.png') : undefined,
     webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: false }
   })
   if (process.env.ELECTRON_RENDERER_URL) {

@@ -14,3 +14,6 @@ coverage/
 
 # 可视化草图（brainstorm 会话产物）
 .superpowers/
+
+# 图标候选图（ImageGen 会话产物）
+vibe_images/
