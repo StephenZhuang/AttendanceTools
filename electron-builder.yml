@@ -22,8 +22,13 @@ mac:
   category: public.app-category.utilities
   notarize: true
   forceCodeSigning: true
+  # 中文 productName 会让 GitHub 资产名被剥离非 ASCII，与 latest*.yml 的 url 不一致导致自动更新 404，故产物名固定用 ASCII 的 ${name}
+  artifactName: ${name}-${version}-${arch}.${ext}
+dmg:
+  artifactName: ${name}-${version}-${arch}.${ext}
 win:
   target: nsis
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  artifactName: ${name}-setup-${version}.${ext}

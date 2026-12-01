@@ -43,7 +43,19 @@
 
 3. CI 自动执行：仅当 `package.json` 版本对应的 tag `vX.Y.Z` 不存在时才构建（先跑 typecheck + test）；mac（universal dmg+zip，签名+公证）与 win（x64 NSIS）并行构建，两平台都成功后 CI 先创建 draft Release、上传全部资产后再原子转正为非草稿（对外效果即直发）并打 tag。
 4. 在 Actions 页面观察结果；失败按《CI 失败恢复》处理。
-5. 发布后到 Releases 核对产物：`.dmg`、`.zip`、`latest-mac.yml`、`*Setup*.exe`、`latest.yml`。
+5. 发布后到 Releases 核对产物名（固定 ASCII，见下《产物命名》）：`attendance-tools-X.Y.Z-universal.dmg`、`attendance-tools-X.Y.Z-universal.zip`、`attendance-tools-setup-X.Y.Z.exe`、`latest-mac.yml`、`latest.yml` 及各 `.blockmap`。
+
+## 产物命名
+
+- 安装包文件名一律用 ASCII 包名（`electron-builder.yml` 的 `artifactName`），应用显示名仍是中文 `三战考勤工具`。
+- 原因：`latest-mac.yml` / `latest.yml` 里的 `url` 由 electron-builder 按包名生成，而 GitHub 资产名会剥离非 ASCII 字符。若产物名含中文，两者不一致，客户端按 yml 下载会 404，自动更新直接失效。
+- 每次发布后校验（两边名称必须逐字相同）：
+
+  ```bash
+  gh release view vX.Y.Z --json assets -q '.assets[].name'
+  curl -sL "https://github.com/StephenZhuang/AttendanceTools/releases/download/vX.Y.Z/latest-mac.yml" | grep 'url:'
+  curl -sL "https://github.com/StephenZhuang/AttendanceTools/releases/download/vX.Y.Z/latest.yml" | grep 'url:'
+  ```
 
 ## 版本与 tag 规则
 
