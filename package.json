@@ -1,6 +1,6 @@
 {
   "name": "attendance-tools",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "三战考勤工具",
   "main": "out/main/index.js",
   "scripts": {
