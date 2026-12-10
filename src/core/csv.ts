@@ -30,7 +30,8 @@ export function parseMembers(csvText: string): MemberRow[] {
     if (seen.has(r[0])) throw new Error(`第 ${lineNo} 行昵称重复：「${r[0]}」`)
     seen.add(r[0])
     const num = (s: string): number => {
-      if (s === '') throw new Error(`第 ${lineNo} 行数值为空`)
+      // 跨服转入等暂无数据的成员，导出中数值列可能为空，语义即 0（spec §2）
+      if (s === '') return 0
       const n = Number(s)
       if (!Number.isFinite(n)) throw new Error(`第 ${lineNo} 行数值非法：「${s}」`)
       return n

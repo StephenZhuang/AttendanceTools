@@ -49,12 +49,15 @@ describe('parseMembers', () => {
     const lines = text.split('\n')
     expect(() => parseMembers([lines[0], lines[1], lines[1]].join('\n'))).toThrow(/重复/)
   })
-  it('空数值单元格报错', () => {
+  it('空数值单元格按 0 处理（跨服转入等暂无数据）', () => {
     const text = decodeCsv(beforeBuf)
     const lines = text.split('\n')
     const cells = lines[1].split(',')
-    cells[8] = ''
-    expect(() => parseMembers([lines[0], cells.join(',')].join('\n'))).toThrow(/数值为空/)
+    cells[2] = ''
+    cells[8] = ' '
+    const row = parseMembers([lines[0], cells.join(',')].join('\n'))[0]
+    expect(row.serverRank).toBe(0)
+    expect(row.meritTotal).toBe(0)
   })
   it('列数不符报错', () => {
     const text = decodeCsv(beforeBuf)
